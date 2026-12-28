@@ -171,6 +171,15 @@ pub fn Paths.http_port(p: Paths) -> str { daemon.files.join(p.state, "http-port"
 /// this user can read. It stays while the engine restarts for an update.
 pub fn Paths.engine_token(p: Paths) -> str { daemon.files.join(p.state, "engine-token") }
 
+/// The person's connected TMDB account token and details, private to this user.
+pub fn Paths.tmdb(p: Paths) -> str { daemon.files.join(p.state, "tmdb.json") }
+
+/// The request token waiting for the person to approve torrential on TMDB.
+pub fn Paths.tmdb_pending(p: Paths) -> str { daemon.files.join(p.state, "tmdb-pending.json") }
+
+/// The TMDB API read access token the person entered in Settings, private to this user.
+pub fn Paths.tmdb_key(p: Paths) -> str { daemon.files.join(p.state, "tmdb-api-key") }
+
 /// The engines on other machines that `torrential connect` paired with, their device tokens, and the one
 /// this torrential drives, which only this user can read.
 pub fn Paths.remotes(p: Paths) -> str { daemon.files.join(p.state, "remotes.json") }

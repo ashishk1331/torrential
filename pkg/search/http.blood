@@ -85,6 +85,8 @@ pub struct Ask {
     pub cap: u64
     /// When all of it must be over, as `std.sys.Clock.now` counts.
     pub until: u64
+    /// Headers the request carries itself, such as the bearer token of an account API.
+    pub headers: Vec<fetch.Header> = []
 }
 
 @derive(Eq, Show)

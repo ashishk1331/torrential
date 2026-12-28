@@ -14,6 +14,8 @@ pub enum Route {
     Downloads,
     /// The phones and TVs that watch from this machine, and the code that adds one.
     Devices,
+    /// Accounts and optional features, such as connecting TMDB.
+    Settings,
     Missing,
 }
 
@@ -27,6 +29,7 @@ pub fn Route.place(r: Route) -> str {
         .Watch { target, file } => match file { .Some(f) => web.text.glue(["watch ", target, " ", web.text.whole(f.to_u64())]), .None => web.text.glue(["watch ", target]) },
         .Downloads => "downloads",
         .Devices => "devices",
+        .Settings => "settings",
         .Missing => "missing",
     }
 }
@@ -78,6 +81,7 @@ pub fn parse(path: str, search: str) -> Route {
         },
         "downloads" => if n == 1 { return .Downloads },
         "devices" => if n == 1 { return .Devices },
+        "settings" => if n == 1 { return .Settings },
         _ => {}
     }
     .Missing

@@ -1,0 +1,188 @@
+/// Settings: optional accounts. Connecting TMDB adds curated rows to search and can sync saved titles.
+namespace web
+
+pub enum SettingsMsg {
+    Poll,
+    /// The engine said whether TMDB is configured and connected.
+    Status,
+    Typed,
+    SaveKey,
+    Saved { visit: u32 },
+    Connect,
+    Connected { visit: u32 },
+    Disconnect,
+    Disconnected { visit: u32 },
+    Sync,
+    Synced { visit: u32 },
+}
+
+enum SettingsState { Loading, Ready(web.api.TmdbStatus), Failed(web.api.Error) }
+
+pub struct SettingsPage {
+    state: SettingsState = .Loading
+    busy: bool = false
+    problem: Option<web.api.Error> = .None
+    auth_url: Option<str> = .None
+    note: Option<str> = .None
+    key: str = ""
+    key_busy: bool = false
+    request: u32 = 0
+    poll: Option<Timer> = .None
+}
+
+fn App.settings_mounted(mut a: App) needs { Page } {
+    name_tab("Settings · wakko")
+    a.settings = SettingsPage {}
+    a.settings_poll()
+    a.settings.poll = a.every(3000.0, .Settings(.Poll))
+}
+
+fn App.settings_leave(mut a: App) needs { Page } {
+    a.stop(a.settings.request)
+    a.clear(a.settings.poll)
+}
+
+fn App.settings_poll(mut a: App) needs { Page } {
+    a.stop(a.settings.request)
+    a.settings.request = a.ask("/api/tmdb/status", .Settings(.Status))
+}
+
+fn App.settings_act(mut a: App, path: str, move on: SettingsMsg) needs { Page } {
+    a.settings.busy = true
+    a.settings.problem = .None
+    a.settings.note = .None
+    let _ = a.ask_on(path, "{}", .Settings(move on))
+}
+
+fn App.settings_save_key(mut a: App) needs { Page } {
+    let key = web.text.trim(a.settings.key)
+    if key.is_empty() { return }
+    a.settings.key_busy = true
+    a.settings.problem = .None
+    a.settings.note = .None
+    let _ = a.ask_on("/api/tmdb/api-key", web.wire.only("token", key), .Settings(.Saved { visit: a.scope }))
+}
+
+fn App.settings_heard(mut a: App, move m: SettingsMsg, ev: web.js.Val, reply: web.api.Reply) needs { Page } {
+    match move m {
+        .Poll => {
+            a.quiet = true
+            if !a.settings.busy && !a.settings.key_busy { a.settings_poll() }
+        }
+        .Status => match (try reply.read<web.api.TmdbStatus>()) {
+            .Ok(status) => a.settings.state = .Ready(status),
+            .Err(error) => a.settings.state = .Failed(error),
+        },
+        .Typed => a.settings.key = ev.get("currentTarget").get("value").to_text(),
+        .SaveKey => a.settings_save_key(),
+        .Saved { visit } => {
+            if visit != a.scope { return }
+            a.settings.key_busy = false
+            match (try reply.read<web.api.TmdbStatus>()) {
+                .Ok(status) => {
+                    a.settings.state = .Ready(status)
+                    a.settings.key = ""
+                    a.settings.note = .Some("TMDB API key saved on this computer.")
+                }
+                .Err(error) => a.settings.problem = .Some(error),
+            }
+        },
+        .Connect => a.settings_act("/api/tmdb/connect", .Connected { visit: a.scope }),
+        .Connected { visit } => {
+            if visit != a.scope { return }
+            a.settings.busy = false
+            match (try reply.read<web.api.TmdbConnect>()) {
+                .Ok(got) => a.settings.auth_url = .Some(got.auth_url),
+                .Err(error) => a.settings.problem = .Some(error),
+            }
+        }
+        .Disconnect => a.settings_act("/api/tmdb/disconnect", .Disconnected { visit: a.scope }),
+        .Disconnected { visit } => {
+            if visit != a.scope { return }
+            a.settings.busy = false
+            match (try reply.read<web.api.TmdbStatus>()) {
+                .Ok(status) => {
+                    a.settings.state = .Ready(status)
+                    a.settings.auth_url = .None
+                    a.settings.note = .None
+                }
+                .Err(error) => a.settings.problem = .Some(error),
+            }
+        }
+        .Sync => a.settings_act("/api/tmdb/sync", .Synced { visit: a.scope }),
+        .Synced { visit } => {
+            if visit != a.scope { return }
+            a.settings.busy = false
+            match (try reply.read<web.api.TmdbHome>()) {
+                .Ok(_) => a.settings.note = .Some("Your saved titles are now on your TMDB watchlist."),
+                .Err(error) => a.settings.problem = .Some(error),
+            }
+        }
+    }
+}
+
+fn settings_view(a: App) -> web.dom.Node needs { Page } {
+    let busy = a.settings.busy
+    let status: Option<web.api.TmdbStatus> = match a.settings.state { .Ready(s) => .Some(s.clone()), _ => .None }
+    let kids: Vec<web.dom.Node> = [
+        div("flex flex-col gap-1", [
+            say("h1", "text-lg font-medium text-ink", "Settings"),
+            say("p", "max-w-[60ch] text-base text-pretty text-pencil sm:text-sm", "wakko works without an account. Connect TMDB to sync your watchlist and get curated rows on the Search page."),
+        ]),
+    ]
+    if a.settings.state is .Failed(error) {
+        kids.push(complaint(error, "max-w-[60ch] text-base text-pretty text-error sm:text-sm"))
+    }
+    if status is .Some(s) {
+        let account: Vec<web.dom.Node> = []
+        account.push(div("flex flex-col gap-2", [
+            el("label", "text-sm font-medium text-soft", [set("for", "tmdb-key")], [txt("TMDB API read access token")]),
+            div("flex flex-col gap-2 sm:flex-row", [
+                el("input", "h-11 min-w-0 flex-1 rounded-xl bg-paper px-3 text-base text-ink inset-ring inset-ring-white/10 placeholder:text-pencil focus:outline-2 focus:-outline-offset-1 focus:outline-action/70", [
+                    set("id", "tmdb-key"), set("type", "password"), set("autocomplete", "off"), set("spellcheck", "false"),
+                    set("placeholder", "Paste your API read access token"),
+                    holds(a.settings.key), on("input", .Settings(.Typed)),
+                ], []),
+                press(button_class(.Secondary, .Large), .Settings(.SaveKey), [disabled(a.settings.key_busy || web.text.trim(a.settings.key).is_empty())], [txt("Save API key")]),
+            ]),
+            box("p", "text-sm text-pencil", [
+                txt("Get one from "),
+                el("a", "text-action underline-offset-2 hover:underline", [set("href", "https://www.themoviedb.org/settings/api"), set("target", "_blank"), set("rel", "noopener noreferrer")], [txt("TMDB Account Settings → API")]),
+                txt(". It is stored only on this computer and is never shown again."),
+            ]),
+        ]).keyed("api-key"))
+        if s.configured {
+            account.push(say("p", "text-sm text-pencil", "API key configured on this computer."))
+        }
+        if !s.configured {
+            account.push(say("p", "max-w-[60ch] text-base text-pretty text-soft sm:text-sm", "Save a TMDB API read access token above to enable Connect with TMDB."))
+        } else if s.connected {
+            let who = s.username ?? "TMDB member"
+            account.push(say("p", "text-base text-ink sm:text-sm", "Connected as $who"))
+            account.push(div("flex flex-wrap items-center gap-3", [
+                press(button_class(.Primary, .Large), .Settings(.Sync), [disabled(busy)], [txt("Sync saved titles")]),
+                press(button_class(.Secondary, .Large), .Settings(.Disconnect), [disabled(busy)], [txt("Disconnect")]),
+            ]))
+            account.push(say("p", "max-w-[60ch] text-sm text-pencil", "Syncing adds the titles you saved in wakko to your TMDB watchlist. Your favorites and ratings from TMDB appear on the Search page."))
+        } else {
+            account.push(say("p", "text-base text-soft sm:text-sm", "Not connected."))
+            account.push(press(button_class(.Primary, .Large), .Settings(.Connect), [disabled(busy)], [txt("Connect with TMDB")]))
+            if a.settings.auth_url is .Some(url) {
+                account.push(div("flex flex-col items-start gap-2 rounded-xl bg-raised p-4", [
+                    say("p", "max-w-[60ch] text-base text-pretty text-soft sm:text-sm", "Approve wakko on TMDB, then return here. This page notices when the connection is complete."),
+                    el("a", web.text.glue([button_class(.Primary, .Medium), " no-underline"]), [set("href", url), set("target", "_blank"), set("rel", "noopener noreferrer")], [txt("Open the TMDB approval page")]),
+                ]))
+            }
+        }
+        if a.settings.note is .Some(note) { account.push(el("p", "text-base text-action sm:text-sm", [set("role", "status")], [txt(note)])) }
+        kids.push(el("section", "flex flex-col gap-3 rounded-2xl bg-raised p-5", [set("aria-label", "TMDB")], [
+            say("h2", "text-sm font-medium text-soft", "TMDB"),
+            box("div", "flex flex-col gap-3", account),
+        ]).keyed("tmdb"))
+    }
+    if a.settings.problem is .Some(error) { kids.push(complaint(error, "max-w-[60ch] text-base text-pretty text-error sm:text-sm").keyed("problem")) }
+    div("mx-auto flex min-h-dvh max-w-4xl flex-col px-4 pb-16 sm:px-6", [
+        header(a, .Settings),
+        box("main", "flex flex-col gap-6 pt-[min(8vh,--spacing(16))]", kids),
+    ])
+}

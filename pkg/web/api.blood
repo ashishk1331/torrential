@@ -20,7 +20,7 @@ pub const STREAM_ENDED_EARLY: str = "stream_ended_early"
 pub fn unreachable() -> Error {
     Error {
         code: ENGINE_UNREACHABLE,
-        message: "Cannot reach the torrential engine.",
+        message: "Cannot reach the wakko engine.",
         hint: .Some("Run torrential web in a terminal to start it, then try again."),
     }
 }
@@ -388,4 +388,42 @@ pub fn online_subtitle_url(id: str, file: u32, subtitle: str) -> str {
 pub fn thumbnail_url(id: str, file: u32, t: f64) -> str needs { web.js.Js } {
     let at = std.f64.floor(t / THUMBNAIL_EVERY) * THUMBNAIL_EVERY
     web.text.glue(["/api/thumbnail?id=", web.text.form(id), "&file=", web.text.whole(file.to_u64()), "&t=", web.text.number(at)])
+}
+
+/// The optional TMDB connection on the settings page.
+@derive(Eq, Show, core.Wire)
+pub struct TmdbStatus {
+    pub configured: bool
+    pub connected: bool
+    pub username: Option<str> = .None
+    pub account_id: Option<str> = .None
+}
+
+@derive(Eq, Show, core.Wire)
+pub struct TmdbConnect { pub auth_url: str }
+
+@derive(Eq, Show, core.Wire)
+pub struct TmdbCard {
+    pub id: str
+    pub media_type: str = ""
+    pub title: str = ""
+    pub year: str = ""
+    pub poster: str = ""
+    pub rating: f64 = 0.0
+    pub overview: str = ""
+}
+
+@derive(Eq, Show, core.Wire)
+pub struct TmdbSection {
+    pub key: str
+    pub title: str
+    pub items: Vec<TmdbCard> = []
+}
+
+@derive(Eq, Show, core.Wire)
+pub struct TmdbHome {
+    pub configured: bool
+    pub connected: bool
+    pub username: Option<str> = .None
+    pub sections: Vec<TmdbSection> = []
 }

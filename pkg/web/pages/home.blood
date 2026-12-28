@@ -18,6 +18,8 @@ enum Titles {
 
 enum Shelf { Loading, Ready(core.Home), Failed(web.api.Error) }
 
+enum TmdbRows { Hidden, Loading, Ready(web.api.TmdbHome), Failed(web.api.Error) }
+
 pub enum HomeMsg {
     /// The catalog answered about these words.
     Titles { words: str },
@@ -25,6 +27,8 @@ pub enum HomeMsg {
     Shelf,
     /// A key was pressed on a poster of the results, or of what is saved.
     Grid { results: bool },
+    /// The engine answered with the curated TMDB rows.
+    Tmdb,
 }
 
 pub struct HomePage {
@@ -48,6 +52,8 @@ pub struct HomePage {
     art_turn: u64 = 0
     /// The shelf as it last was in this visit, shown at once on the way back while the engine is asked again.
     last: Option<core.Home> = .None
+    tmdb: TmdbRows = .Hidden
+    tmdb_request: u32 = 0
 }
 
 fn App.home_mounted(mut a: App) needs { Page } {
@@ -68,7 +74,7 @@ fn App.home_asked(mut a: App) needs { Page } {
 
 fn App.home_look(mut a: App, query: str) needs { Page } {
     a.home.turn += 1
-    name_tab(if query.is_empty() { "torrential" } else { web.text.glue([query, " · torrential"]) })
+    name_tab(if query.is_empty() { "wakko" } else { web.text.glue([query, " · wakko"]) })
     let words = web.text.trim(query)
     if words != a.home.words {
         a.stop(a.home.request)
@@ -90,7 +96,14 @@ fn App.home_look(mut a: App, query: str) needs { Page } {
     } else if !shelf {
         a.stop(a.home.shelf_request)
     }
+    if shelf && a.home.tmdb is .Hidden { a.home_tmdb_ask() }
     a.home.shelf_shown = shelf
+}
+
+fn App.home_tmdb_ask(mut a: App) needs { Page } {
+    a.stop(a.home.tmdb_request)
+    a.home.tmdb = .Loading
+    a.home.tmdb_request = a.ask("/api/tmdb/home", .Home(.Tmdb))
 }
 
 pub fn App.shelf_ask(mut a: App) needs { Page } {
@@ -122,6 +135,10 @@ fn App.home_heard(mut a: App, move m: HomeMsg, ev: web.js.Val, reply: web.api.Re
             a.quiet = true
             grid_move(ev, results)
         }
+        .Tmdb => a.home.tmdb = match (try reply.read<web.api.TmdbHome>()) {
+            .Ok(home) => .Ready(home),
+            .Err(error) => .Failed(error),
+        },
     }
 }
 
@@ -360,13 +377,49 @@ fn shelf_view(a: App) -> web.dom.Node needs { Page } {
     ])
 }
 
+fn tmdb_card(card: web.api.TmdbCard) -> web.dom.Node needs { Page } {
+    let poster = if card.poster.is_empty() { none() } else {
+        el("img", "absolute inset-0 size-full object-cover", [
+            set("src", "/api/tmdb/image?size=w342&path=${web.text.form(card.poster)}"), set("alt", ""), set("loading", "lazy"),
+        ], [])
+    }
+    box("li", "w-32 shrink-0 snap-start sm:w-36", [link(web.route.home(card.title.clone()), "group/card block rounded-lg tv:focus:outline-none", [set("aria-label", card.title)], [div("flex flex-col gap-2 $GROWS", [
+        div("relative aspect-2/3 overflow-hidden rounded-lg bg-raised outline-1 -outline-offset-1 outline-white/10 group-hover/card:outline-white/30", [poster]),
+        div("flex min-w-0 flex-col px-0.5", [
+            say("p", "line-clamp-2 text-base font-medium text-pretty text-ink sm:text-sm", card.title),
+            say("p", "min-h-lh text-sm text-pencil tabular-nums", web.text.joined([
+                if card.year.is_empty() { .None } else { .Some(card.year.clone()) },
+                if card.rating > 0.0 { .Some(web.text.glue([web.text.number(card.rating), " / 10"])) } else { .None },
+            ], " · ")),
+        ]),
+    ])])])
+}
+
+fn tmdb_section(section: web.api.TmdbSection) -> web.dom.Node needs { Page } {
+    let items = [tmdb_card(card).keyed(card.id) for card in section.items]
+    el("section", "flex flex-col gap-3", [set("aria-label", section.title)], [
+        say("h2", "text-sm font-medium text-pencil", section.title),
+        el("ul", "-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0", [set("role", "list")], items),
+    ])
+}
+
+fn tmdb_view(a: App) -> web.dom.Node needs { Page } {
+    let home = match a.home.tmdb {
+        .Ready(home) => home,
+        _ => return none(),
+    }
+    if !home.connected || home.sections.is_empty() { return none() }
+    let rows = [tmdb_section(section).keyed(section.key) for section in home.sections]
+    div("flex flex-col gap-10", rows)
+}
+
 fn home_view(a: App, query: str) -> web.dom.Node needs { Page } {
     let words = web.text.trim(query)
     div("mx-auto flex min-h-dvh max-w-4xl flex-col px-page pb-16", [
         header(a, .Search),
         box("main", "flex flex-col gap-3 pt-[min(8vh,--spacing(16))]", [
             search_field(a, "Search films and shows", "Search for a film or a show", a.home.titles is .Searching { .. }, titles_status(a.home.titles), none()),
-            if words.is_empty() { shelf_view(a).keyed("shelf") } else { titles_view(a, words) },
+            if words.is_empty() { div("flex flex-col gap-10", [shelf_view(a).keyed("shelf"), tmdb_view(a).keyed("tmdb")]) } else { titles_view(a, words) },
         ]),
     ])
 }

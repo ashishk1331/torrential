@@ -42,7 +42,7 @@ fn App.torrents_asked(mut a: App) needs { Page } {
 
 fn App.torrents_look(mut a: App) needs { Page } {
     if a.route is .Torrents { query, everything } {
-        name_tab(if query.is_empty() { "torrential" } else { web.text.glue([query, " · torrential"]) })
+        name_tab(if query.is_empty() { "wakko" } else { web.text.glue([query, " · wakko"]) })
         let words = web.text.trim(query)
         let key = if words.is_empty() { "" } else if everything { web.text.glue(["a", words]) } else { web.text.glue(["v", words]) }
         a.stream_set(.Torrents, key)
@@ -360,7 +360,7 @@ fn recent_view(a: App) -> web.dom.Node needs { Page } {
     let others = [i for i in 0..a.jobs.all.len() if !kept.any { p => p.id == a.jobs.all[i].id.hex() }]
     if kept.is_empty() && others.is_empty() {
         return say("p", "max-w-[60ch] text-base text-pretty text-pencil sm:text-sm", if a.jobs.link == Link.Connecting {
-            "Connecting to the torrential engine."
+            "Connecting to the wakko engine."
         } else {
             "Search for something to watch. It plays here while it downloads."
         })

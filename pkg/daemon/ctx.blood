@@ -28,6 +28,8 @@ pub struct Ctx {
     pub titles: daemon.titles.Titles
     /// The Torznab indexers in config.yaml.
     pub indexers: daemon.indexers.Indexers
+    /// The person's optional TMDB connection and curated lists.
+    pub tmdb: daemon.tmdb.Tmdb
     /// Set once the server stops.
     over: std.sync.Atomic<bool>
 }
@@ -72,10 +74,11 @@ pub fn Ctx.ended(c: Ctx) -> bool { c.over.load(.Acquire) }
 
 /// Frees what the engine kept while it ran.
 pub fn Ctx.close(move c: Ctx) needs { std.sys.Fs } {
-    let Ctx { hub, machine, media, web, ffmpeg, news, devices, strangers, casts, titles, indexers, .. } = c
+    let Ctx { hub, machine, media, web, ffmpeg, news, devices, strangers, casts, titles, indexers, tmdb, .. } = c
     casts.close()
     titles.close()
     indexers.close()
+    tmdb.close()
     strangers.close()
     devices.close()
     news.close()

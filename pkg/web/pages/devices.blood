@@ -30,7 +30,7 @@ const POLL_MS: f64 = 2000.0
 const QUIET: u64 = 4
 
 fn App.devices_mounted(mut a: App) needs { Page } {
-    name_tab("Devices · torrential")
+    name_tab("Devices · wakko")
     a.devices = DevicesPage { now: web.Browser.now() }
     a.devices_poll()
     a.devices.clock = a.every(1000.0, .Devices(.Tick))
@@ -164,7 +164,7 @@ fn devices_view(a: App) -> web.dom.Node needs { Page } {
         paired = el("section", "flex flex-col", [set("aria-label", "Paired devices")], [
             say("h2", "text-sm font-medium text-soft", "Paired"),
             if l.devices.is_empty() {
-                say("p", "pt-2 text-base text-pencil sm:text-sm", "No phone or TV yet. Only this computer can reach torrential.")
+                say("p", "pt-2 text-base text-pencil sm:text-sm", "No phone or TV yet. Only this computer can reach wakko.")
             } else {
                 let rows = [device_row(d, now, busy).keyed(d.id) for d in l.devices]
                 el("ul", "divide-y divide-white/8", [set("role", "list")], rows)

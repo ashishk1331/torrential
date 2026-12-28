@@ -102,6 +102,7 @@ fn headers_of(ask: Ask, referer: Option<str>) -> Vec<fetch.Header> {
     out.push(fetch.Header { name: "user-agent", value: ask.agent.text() })
     out.push(fetch.Header { name: "accept-encoding", value: "gzip,br" })
     if referer is .Some(from) { out.push(fetch.Header { name: "referer", value: from.clone() }) }
+    for h in ask.headers { out.push(fetch.Header { name: h.name.clone(), value: h.value.clone() }) }
     out
 }
 

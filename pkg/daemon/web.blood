@@ -21,6 +21,8 @@ pub fn answer(mut c: daemon.http.Connection, ctx: daemon.Ctx, request: daemon.ht
         (.Get, "subtitles") => return subtitles(mut c, ctx, request)?,
         (.Get, "subtitles/online/fetch") => return c.whole(ctx, request, VTT, { => try online_vtt(ctx, request) })?,
         (.Get, "thumbnail") => return c.whole(ctx, request, "image/jpeg", { => try thumbnail(ctx, request) })?,
+        (.Get, "tmdb/image") => return tmdb_image(mut c, ctx, request)?,
+        (.Get, "tmdb/callback") => return tmdb_callback(mut c, ctx, request, asker)?,
         (.Post, "ffmpeg") => return fetch_ffmpeg(mut c, ctx, request)?,
         _ => {}
     }
@@ -49,6 +51,12 @@ fn respond(ctx: daemon.Ctx, request: daemon.http.Request, route: str, asker: dae
         (.Post, "watched/forget") => forget(ctx, body<Forget>(request)?)?,
         (.Post, "library") => shelve(ctx, body<Shelve>(request)?)?,
         (.Get, "home") => core.json.encode(daemon.titles.home(ctx)?),
+        (.Get, "tmdb/status") => core.json.encode(ctx.tmdb.status()),
+        (.Post, "tmdb/api-key") => core.json.encode(tmdb_set_key(ctx, body<TmdbKey>(request)?, asker)?),
+        (.Post, "tmdb/connect") => tmdb_connect(ctx, request, asker)?,
+        (.Post, "tmdb/disconnect") => core.json.encode(tmdb_disconnect(ctx, asker)?),
+        (.Get, "tmdb/home") => core.json.encode(ctx.tmdb.home()),
+        (.Post, "tmdb/sync") => core.json.encode(tmdb_sync(ctx, asker)?),
         (.Post, "play") => core.json.encode(play(ctx, body<Play>(request)?)?),
         (.Get, "version") => core.json.encode(Version { version: ctx.version.clone(), notice: ctx.news.line() }),
         (.Get, "media") => {
@@ -221,4 +229,69 @@ fn search_query(ctx: daemon.Ctx, request: daemon.http.Request) -> core.SearchQue
     }
     let limit = std.num.min<u16>(std.num.max<u16>(asked.limit ?? SEARCH_LIMIT, 1), MOST_RESULTS)
     core.SearchQuery { category, limit, fresh: asked.fresh, profile: core.Profile { preferences: ctx.preferences() }, ..core.SearchQuery.new(text) }
+}
+
+@derive(core.Wire)
+struct TmdbKey { token: str }
+
+fn tmdb_set_key(ctx: daemon.Ctx, key: TmdbKey, asker: daemon.devices.Asker) -> daemon.tmdb.Status needs { daemon.http.Serving } fails { core.Error } {
+    local_only(asker)?
+    ctx.tmdb.set_api_key(key.token)?
+}
+
+/// `POST /api/tmdb/connect`: the address the person approves this engine at on TMDB. Only the computer running the engine
+/// may start a connection, and the app token never leaves the engine.
+@derive(core.Wire)
+struct TmdbConnect { auth_url: str }
+
+fn tmdb_connect(ctx: daemon.Ctx, request: daemon.http.Request, asker: daemon.devices.Asker) -> str needs { daemon.http.Serving } fails { core.Error } {
+    local_only(asker)?
+    let origin = "http://${request.host() ?? "127.0.0.1:${ctx.http_port}"}"
+    let auth_url = ctx.tmdb.connect(origin)?
+    core.json.encode(TmdbConnect { auth_url })
+}
+
+fn tmdb_disconnect(ctx: daemon.Ctx, asker: daemon.devices.Asker) -> daemon.tmdb.Status needs { daemon.http.Serving } fails { core.Error } {
+    local_only(asker)?
+    ctx.tmdb.disconnect()
+}
+
+fn tmdb_sync(ctx: daemon.Ctx, asker: daemon.devices.Asker) -> daemon.tmdb.Home needs { daemon.http.Serving } fails { core.Error } {
+    local_only(asker)?
+    let saved = ctx.titles.saved()?
+    ctx.tmdb.sync_saved(saved)?
+}
+
+const TMDB_PAGE: str = "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{{title}}</title><style>\n:root { color-scheme: dark; }\nhtml { background: #14120f; color: #bdb5a6; font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; }\nbody { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }\nmain { max-width: 28rem; }\nh1 { margin: 0 0 8px; font-size: 1.125rem; font-weight: 600; color: #f0e9dc; }\np { margin: 0 0 16px; }\na { color: #a6c79a; }\n</style></head><body><main><h1>{{title}}</h1><p>{{message}}</p><p><a href=\"/\">Return to wakko</a></p></main></body></html>\n"
+const TMDB_PAGE_HEADERS: str = "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'\r\n"
+
+fn escape_html(text: str) -> str { text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;") }
+
+fn tmdb_page(title: str, message: str) -> str {
+    TMDB_PAGE.replace("{{title}}", escape_html(title)).replace("{{message}}", escape_html(message))
+}
+
+fn tmdb_callback(mut c: daemon.http.Connection, ctx: daemon.Ctx, request: daemon.http.Request, asker: daemon.devices.Asker) -> bool
+    needs { daemon.http.Serving } fails { daemon.http.Gone } {
+    let approved = match request.param("approved") { .Some(v) => v == "true", .None => false }
+    let result: Result<daemon.tmdb.Stored, core.Error> = if asker is .Local {
+        try ctx.tmdb.callback(request.param("request_token"), approved)
+    } else {
+        .Err(core.Error.new(.LocalOnly, "open wakko on the computer running the engine to finish connecting TMDB"))
+    }
+    let (status, page) = match result {
+        .Ok(stored) => ("200 OK", tmdb_page("Connected to TMDB", "wakko is connected as ${stored.username}. You can close this tab and return to wakko.")),
+        .Err(e) => ("400 Bad Request", tmdb_page("Could not connect to TMDB", e.message.clone())),
+    }
+    c.send(ctx, status, "text/html; charset=utf-8", TMDB_PAGE_HEADERS, std.bytes.of_str(page), request)?
+}
+
+fn tmdb_image(mut c: daemon.http.Connection, ctx: daemon.Ctx, request: daemon.http.Request) -> bool
+    needs { daemon.http.Serving } fails { daemon.http.Gone } {
+    let size = request.param("size") ?? "w342"
+    let path = request.param("path") ?? ""
+    match c.during<Result<(Vec<u8>, str), core.Error>>(ctx, { => try ctx.tmdb.image(size, path) })? {
+        .Ok(found) => c.send(ctx, "200 OK", found.1, "Cache-Control: private, max-age=3600\r\n", found.0, request)?,
+        .Err(e) => c.failure(ctx, request, e)?,
+    }
 }

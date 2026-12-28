@@ -1,0 +1,357 @@
+/// A person's optional TMDB account. The engine keeps the app token on this machine only (never in the web app) and
+/// stores the person's own access token privately in the state folder. `TMDB_READ_ACCESS_TOKEN` (or
+/// `TORRENTIAL_TMDB_TOKEN`) enables the feature; `TORRENTIAL_TMDB_URL` and `TORRENTIAL_TMDB_IMAGE_URL` point tests at
+/// a local stand-in.
+namespace daemon.tmdb
+
+const SECOND: u64 = 1_000_000_000
+const PENDING_WITHIN: u64 = 900
+const LARGEST_REPLY: u64 = 2 << 20
+const LARGEST_IMAGE: u64 = 4 << 20
+const CARD_LIMIT: u64 = 12
+const DEFAULT_API: str = "https://api.themoviedb.org"
+const DEFAULT_IMAGES: str = "https://image.tmdb.org/t/p"
+const ACCESS_PAGE: str = "https://www.themoviedb.org/auth/access?request_token="
+const IMAGE_SIZES: [str; 8] = ["w92", "w154", "w185", "w300", "w342", "w500", "w780", "original"]
+
+pub struct Tmdb {
+    paths: daemon.Paths
+    env: daemon.Env
+    /// One change to the stored connection at a time.
+    lock: std.sync.Mutex<()>
+}
+
+pub fn Tmdb.new(paths: daemon.Paths, env: daemon.Env) -> Tmdb {
+    Tmdb { paths: paths.clone(), env: env.clone(), lock: std.sync.Mutex.new<()>(()) }
+}
+
+pub fn Tmdb.close(move x: Tmdb) { let Tmdb { lock, .. } = x; std.sync.Mutex.into_inner(move lock) }
+
+/// The person's connection, and whether this engine has the app token needed to make one.
+@derive(Eq, Show, core.Wire)
+pub struct Status {
+    pub configured: bool
+    pub connected: bool
+    pub username: Option<str> = .None
+    pub account_id: Option<str> = .None
+}
+
+/// A card in a curated row of the home page.
+@derive(Eq, Show, core.Wire)
+pub struct Card {
+    pub id: str
+    @core.Wire(rename: "media_type") pub media_type: str = ""
+    pub title: str = ""
+    pub year: str = ""
+    /// The TMDB poster path, such as `/abc.jpg`. The web app asks the engine for it because of the page's CSP.
+    pub poster: str = ""
+    pub rating: f64 = 0.0
+    pub overview: str = ""
+}
+
+@derive(Eq, Show, core.Wire)
+pub struct Section {
+    pub key: str
+    pub title: str
+    pub items: Vec<Card> = []
+}
+
+/// What the home page adds when TMDB is connected.
+@derive(Eq, Show, core.Wire)
+pub struct Home {
+    pub configured: bool
+    pub connected: bool
+    pub username: Option<str> = .None
+    pub sections: Vec<Section> = []
+}
+
+@derive(Eq, Show, core.Wire)
+pub struct Stored {
+    pub access_token: str
+    pub account_id: str
+    pub username: str
+}
+
+@derive(Eq, Show, core.Wire)
+struct Pending {
+    request_token: str
+    redirect_to: str
+    created_at: u64 = 0
+}
+
+@derive(Eq, Show, core.Wire)
+struct RequestTokenBody { redirect_to: str }
+
+@derive(Eq, Show, core.Wire)
+struct RequestTokenReply { request_token: str = "" }
+
+@derive(Eq, Show, core.Wire)
+struct ApprovedBody { request_token: str }
+
+@derive(Eq, Show, core.Wire)
+struct AccessTokenReply {
+    access_token: str = ""
+    account_id: str = ""
+}
+
+@derive(Eq, Show, core.Wire)
+struct AccountReply {
+    id: i64 = 0
+    username: str = ""
+}
+
+@derive(Eq, Show, core.Wire)
+struct Found {
+    id: i64 = 0
+    @core.Wire(rename: "media_type") media_type: str = ""
+    title: str = ""
+    name: str = ""
+    @core.Wire(rename: "release_date") release_date: str = ""
+    @core.Wire(rename: "first_air_date") first_air_date: str = ""
+    @core.Wire(rename: "poster_path") poster_path: Option<str> = .None
+    @core.Wire(rename: "vote_average") vote_average: f64 = 0.0
+    overview: str = ""
+}
+
+@derive(Eq, Show, core.Wire)
+struct Page { results: Vec<Found> = [] }
+
+@derive(Eq, Show, core.Wire)
+struct FindReply {
+    movie_results: Vec<Found> = []
+    tv_results: Vec<Found> = []
+}
+
+@derive(Eq, Show, core.Wire)
+struct WatchBody {
+    media_type: str
+    media_id: i64
+    watchlist: bool
+}
+
+fn Tmdb.app_token(x: Tmdb) -> Option<str> needs { std.sys.Fs } {
+    let bytes: Option<Vec<u8>> = try std.sys.Fs.read(x.paths.tmdb_key())
+    if bytes is .Some(b) {
+        let text: Option<str> = try std.text.from_utf8_slice(b)
+        if text is .Some(t) {
+            let entered = core.text.trim(t.clone())
+            if !entered.is_empty() { return .Some(entered.clone()) }
+        }
+    }
+    match x.env.get("TMDB_READ_ACCESS_TOKEN") {
+        .Some(t) => if !t.is_empty() { return .Some(t) },
+        .None => {},
+    }
+    match x.env.get("TORRENTIAL_TMDB_TOKEN") {
+        .Some(t) => if !t.is_empty() { .Some(t) } else { .None },
+        .None => .None,
+    }
+}
+
+fn Tmdb.api_base(x: Tmdb) -> str { x.env.get("TORRENTIAL_TMDB_URL") ?? DEFAULT_API }
+fn Tmdb.image_base(x: Tmdb) -> str { x.env.get("TORRENTIAL_TMDB_IMAGE_URL") ?? DEFAULT_IMAGES }
+
+fn Tmdb.read_stored(x: Tmdb) -> Option<Stored> needs { std.sys.Fs } {
+    let bytes: Option<Vec<u8>> = try std.sys.Fs.read(x.paths.tmdb())
+    let raw = match bytes { .Some(b) => b, .None => return .None }
+    let text: Option<str> = try std.text.from_utf8_slice(raw)
+    match (try core.json.decode<Stored>(text ?? "")) { .Ok(s) => .Some(s), .Err(_) => .None }
+}
+
+fn Tmdb.save_stored(x: Tmdb, s: Stored) needs { std.sys.Fs, std.sys.Process, std.os.Libc, host.Calls } fails { core.Error } {
+    let json = core.json.encode(s)
+    try { daemon.files.write_private(x.paths.tmdb(), std.bytes.of_str(json))? } catch { e => fail core.Error.new(.StorageError, "could not save the TMDB connection: ${daemon.files.why(e)}") }
+}
+
+fn Tmdb.read_pending(x: Tmdb) -> Option<Pending> needs { std.sys.Fs } {
+    let bytes: Option<Vec<u8>> = try std.sys.Fs.read(x.paths.tmdb_pending())
+    let raw = match bytes { .Some(b) => b, .None => return .None }
+    let text: Option<str> = try std.text.from_utf8_slice(raw)
+    match (try core.json.decode<Pending>(text ?? "")) { .Ok(p) => .Some(p), .Err(_) => .None }
+}
+
+fn Tmdb.save_pending(x: Tmdb, p: Pending) needs { std.sys.Fs, std.sys.Process, std.os.Libc, host.Calls } fails { core.Error } {
+    let json = core.json.encode(p)
+    try { daemon.files.write_private(x.paths.tmdb_pending(), std.bytes.of_str(json))? } catch { e => fail core.Error.new(.StorageError, "could not start the TMDB connection: ${daemon.files.why(e)}") }
+}
+
+fn Tmdb.save_key(x: Tmdb, key: str) needs { std.sys.Fs, std.sys.Process, std.os.Libc, host.Calls } fails { core.Error } {
+    try { daemon.files.write_private(x.paths.tmdb_key(), std.bytes.of_str(key.clone()))? } catch { e => fail core.Error.new(.StorageError, "could not save the TMDB API key: ${daemon.files.why(e)}") }
+}
+
+/// Saves the person's own TMDB API read access token for this engine. It is kept private and never sent back to a page.
+pub fn Tmdb.set_api_key(x: Tmdb, token: str) -> Status needs { std.sys.Fs, std.sys.Process, std.os.Libc, host.Calls } fails { core.Error } {
+    let key = core.text.trim(token)
+    if key.is_empty() { fail core.Error.new(.Usage, "enter a TMDB API read access token") }
+    if key.len() > 4096 { fail core.Error.new(.Usage, "that is too long for a TMDB API read access token") }
+    let saved: Result<(), core.Error> = x.lock.with { mut _ => try x.save_key(key.clone()) }
+    saved?
+    x.status()
+}
+
+fn Tmdb.api(x: Tmdb, path: str, token: Option<str>, body: Option<str>) -> str
+    needs { search.Web, std.sys.Clock, std.tasks.Tasks } fails { core.Error } {
+    let url = match search.parse_url("${x.api_base()}$path") { .Some(u) => u, .None => fail core.Error.internal("the TMDB address is not a URL") }
+    let headers: Vec<fetch.Header> = []
+    if token is .Some(t) { headers.push(fetch.Header { name: "authorization", value: "Bearer $t" }) }
+    headers.push(fetch.Header { name: "accept", value: "application/json" })
+    let ask = search.Ask { url, agent: .Browser, cap: LARGEST_REPLY, until: std.sys.Clock.now() + 20 * SECOND, headers, json: body.clone() }
+    let raw = search.fetch(ask) catch { e => fail core.Error.new(.NetworkUnavailable, "TMDB could not be reached: ${search.FetchError.reason(e)}") }
+    let text: Option<str> = try std.text.from_utf8_slice(raw)
+    match text { .Some(t) => t, .None => fail core.Error.new(.FetchFailed, "TMDB answered with something that is not text") }
+}
+
+/// This machine's connection: whether it can connect, and the account it is connected to.
+pub fn Tmdb.status(x: Tmdb) -> Status needs { std.sys.Fs } {
+    let configured = x.app_token().is_some()
+    match x.read_stored() {
+        .Some(s) => Status { configured, connected: true, username: .Some(s.username), account_id: .Some(s.account_id) },
+        .None => Status { configured, connected: false, username: .None, account_id: .None },
+    }
+}
+
+/// Asks TMDB for a request token and returns the address the person approves it at. `origin` is where the engine is
+/// reached from this browser, so TMDB sends the person back to the callback route here.
+pub fn Tmdb.connect(x: Tmdb, origin: str) -> str
+    needs { search.Web, std.sys.Clock, std.tasks.Tasks, std.sys.Fs, std.sys.Process, std.os.Libc, host.Calls } fails { core.Error } {
+    let app = match x.app_token() { .Some(t) => t, .None => fail core.Error.new(.Usage, "TMDB is not configured for this engine").hinted("set TMDB_READ_ACCESS_TOKEN for the engine and restart it") }
+    let redirect = "${origin}/api/tmdb/callback"
+    let body = core.json.encode(RequestTokenBody { redirect_to: redirect.clone() })
+    let reply = x.api("/4/auth/request_token", .Some(app), .Some(body))?
+    let parsed = match (try core.json.decode<RequestTokenReply>(reply)) { .Ok(r) => r, .Err(_) => fail core.Error.new(.FetchFailed, "TMDB did not answer with a request token") }
+    if parsed.request_token.is_empty() { fail core.Error.new(.FetchFailed, "TMDB did not answer with a request token") }
+    let pending = Pending { request_token: parsed.request_token.clone(), redirect_to: redirect, created_at: std.sys.Clock.now() / SECOND }
+    let saved: Result<(), core.Error> = x.lock.with { mut _ => try x.save_pending(pending) }
+    saved?
+    "$ACCESS_PAGE${parsed.request_token}"
+}
+
+/// Finishes the connection once the person approved or denied this engine on TMDB.
+pub fn Tmdb.callback(x: Tmdb, request_token: Option<str>, approved: bool) -> Stored
+    needs { search.Web, std.sys.Clock, std.tasks.Tasks, std.sys.Fs, std.sys.Process, std.os.Libc, host.Calls } fails { core.Error } {
+    let token = match request_token { .Some(t) => t, .None => fail core.Error.new(.Usage, "the TMDB callback has no request token") }
+    let pending = match x.read_pending() { .Some(p) => p, .None => fail core.Error.new(.Usage, "no TMDB connection is waiting").hinted("press Connect with TMDB again") }
+    if pending.request_token != token { fail core.Error.new(.Usage, "the TMDB callback does not match the connection this engine started") }
+    try { std.sys.Fs.remove(x.paths.tmdb_pending())? } catch { _ => () }
+    if !approved { fail core.Error.new(.Usage, "TMDB access was not approved") }
+    if std.sys.Clock.now() / SECOND > pending.created_at + PENDING_WITHIN { fail core.Error.new(.Usage, "the TMDB connection expired").hinted("press Connect with TMDB again") }
+    let app = match x.app_token() { .Some(t) => t, .None => fail core.Error.new(.Usage, "TMDB is not configured for this engine") }
+    let body = core.json.encode(ApprovedBody { request_token: token.clone() })
+    let reply = x.api("/4/auth/access_token", .Some(app), .Some(body))?
+    let granted = match (try core.json.decode<AccessTokenReply>(reply)) { .Ok(r) => r, .Err(_) => fail core.Error.new(.FetchFailed, "TMDB did not answer with an access token") }
+    if granted.access_token.is_empty() { fail core.Error.new(.FetchFailed, "TMDB did not answer with an access token") }
+    let account_text = x.api("/4/account", .Some(granted.access_token.clone()), .None)?
+    let account = match (try core.json.decode<AccountReply>(account_text)) { .Ok(a) => a, .Err(_) => fail core.Error.new(.FetchFailed, "TMDB did not answer with the connected account") }
+    let username = if account.username.is_empty() { "TMDB member" } else { account.username.clone() }
+    let account_id = if account.id != 0 { "${account.id}" } else { granted.account_id.clone() }
+    let stored = Stored { access_token: granted.access_token.clone(), account_id: account_id.clone(), username: username.clone() }
+    let saved: Result<(), core.Error> = x.lock.with { mut _ => try x.save_stored(stored.clone()) }
+    saved?
+    stored
+}
+
+/// Forgets the connected TMDB account on this machine.
+pub fn Tmdb.disconnect(x: Tmdb) -> Status needs { std.sys.Fs } {
+    x.lock.with { mut _ => {
+        try { std.sys.Fs.remove(x.paths.tmdb())? } catch { _ => () }
+        try { std.sys.Fs.remove(x.paths.tmdb_pending())? } catch { _ => () }
+    }}
+    x.status()
+}
+
+fn Tmdb.cards(x: Tmdb, token: str, path: str) -> Vec<Card>
+    needs { search.Web, std.sys.Clock, std.tasks.Tasks } {
+    let reply = match (try x.api(path, .Some(token.clone()), .None)) { .Ok(r) => r, .Err(_) => return [] }
+    let page = match (try core.json.decode<Page>(reply)) { .Ok(p) => p, .Err(_) => return [] }
+    let out: Vec<Card> = []
+    for f in page.results {
+        if out.len() >= CARD_LIMIT { break }
+        out.push(card_of(f))
+    }
+    out
+}
+
+fn card_of(f: Found) -> Card {
+    let title = if !f.title.is_empty() { f.title.clone() } else { f.name.clone() }
+    let date = if !f.release_date.is_empty() { f.release_date.clone() } else { f.first_air_date.clone() }
+    let year = if date.len() >= 4 { date[0..4].clone() } else { "" }
+    let poster = match f.poster_path { .Some(p) => p.clone(), .None => "" }
+    Card { id: "${f.id}", media_type: if f.media_type.is_empty() { "movie" } else { f.media_type.clone() }, title, year, poster, rating: f.vote_average, overview: f.overview.clone() }
+}
+
+fn Tmdb.account_cards(x: Tmdb, stored: Stored, list: str) -> Vec<Card>
+    needs { search.Web, std.sys.Clock, std.tasks.Tasks } {
+    let out: Vec<Card> = []
+    for kind in ["movies", "tv"] {
+        let token = stored.access_token.clone()
+        let path = "/3/account/${stored.account_id}/$list/$kind?language=en-US&page=1"
+        for c in x.cards(token, path) { out.push(c.clone()) }
+    }
+    out
+}
+
+/// The curated rows for the home page. Each row is asked only when the person is connected; rows TMDB does not answer
+/// for are left out rather than breaking the page.
+pub fn Tmdb.home(x: Tmdb) -> Home needs { std.sys.Fs, search.Web, std.sys.Clock, std.tasks.Tasks } {
+    let configured = x.app_token().is_some()
+    let stored = match x.read_stored() { .Some(s) => s, .None => return Home { configured, connected: false, username: .None, sections: [] } }
+    let sections: Vec<Section> = []
+    let favorites = x.account_cards(stored.clone(), "favorite")
+    if !favorites.is_empty() { sections.push(Section { key: "favorites", title: "Favorites", items: favorites }) }
+    let watchlist = x.account_cards(stored.clone(), "watchlist")
+    if !watchlist.is_empty() { sections.push(Section { key: "watchlist", title: "Your watchlist", items: watchlist }) }
+    let rated = x.account_cards(stored.clone(), "rated")
+    if !rated.is_empty() { sections.push(Section { key: "rated", title: "Rated by you", items: rated }) }
+    let trending = x.cards(stored.access_token.clone(), "/3/trending/all/week?language=en-US")
+    if !trending.is_empty() { sections.push(Section { key: "trending", title: "Trending this week", items: trending }) }
+    let popular_films = x.cards(stored.access_token.clone(), "/3/movie/popular?language=en-US&page=1")
+    if !popular_films.is_empty() { sections.push(Section { key: "popular_films", title: "Popular films", items: popular_films }) }
+    let popular_series = x.cards(stored.access_token.clone(), "/3/tv/popular?language=en-US&page=1")
+    if !popular_series.is_empty() { sections.push(Section { key: "popular_series", title: "Popular series", items: popular_series }) }
+    Home { configured, connected: true, username: .Some(stored.username), sections }
+}
+
+/// Adds the person's saved titles to their TMDB watchlist, then answers with the refreshed home rows. Titles TMDB does
+/// not know, or entries with anything but an IMDb ID, are skipped.
+pub fn Tmdb.sync_saved(x: Tmdb, saved: Vec<core.TitleCard>) -> Home
+    needs { std.sys.Fs, search.Web, std.sys.Clock, std.tasks.Tasks } fails { core.Error } {
+    let stored = match x.read_stored() { .Some(s) => s, .None => fail core.Error.new(.Usage, "no TMDB account is connected") }
+    if x.app_token().is_none() { fail core.Error.new(.Usage, "TMDB is not configured for this engine") }
+    for title in saved {
+        let imdb = title.id.text()
+        if !imdb.starts_with("tt") { continue }
+        let media_type = match title.kind { .Film => "movie", .Series => "tv" }
+        let found = match (try x.api("/3/find/${imdb}?external_source=imdb_id&language=en-US", .Some(stored.access_token.clone()), .None)) {
+            .Ok(reply) => match (try core.json.decode<FindReply>(reply)) { .Ok(f) => f, .Err(_) => continue },
+            .Err(_) => continue,
+        }
+        let matches = if media_type == "movie" { found.movie_results } else { found.tv_results }
+        if matches.is_empty() { continue }
+        let first = matches[0].clone()
+        if first.id == 0 { continue }
+        let body = core.json.encode(WatchBody { media_type: media_type, media_id: first.id, watchlist: true })
+        let _: Result<str, core.Error> = try x.api("/3/account/${stored.account_id}/watchlist", .Some(stored.access_token.clone()), .Some(body))
+    }
+    x.home()
+}
+
+/// A TMDB picture through this engine, so the web app's same-origin CSP allows it without opening the browser to an
+/// outside host. `size` is one of TMDB's sizes and `path` is the poster path TMDB gave.
+pub fn Tmdb.image(x: Tmdb, size: str, path: str) -> (Vec<u8>, str)
+    needs { search.Web, std.sys.Clock, std.tasks.Tasks } fails { core.Error } {
+    let known = false
+    for allowed in IMAGE_SIZES { if allowed == size { known = true } }
+    if !known { fail core.Error.new(.Usage, "unknown TMDB image size") }
+    if !path.starts_with("/") || path.len() > 240 { fail core.Error.new(.Usage, "the TMDB image path is not valid") }
+    for i in 0..path.len() {
+        let b = std.text.byte(path, i)
+        let good = (b >= '0' && b <= '9') || (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || b == '/' || b == '-' || b == '.' || b == '_'
+        if !good { fail core.Error.new(.Usage, "the TMDB image path is not valid") }
+        if b == '.' && i + 1 < path.len() && std.text.byte(path, i + 1) == '.' { fail core.Error.new(.Usage, "the TMDB image path is not valid") }
+    }
+    let url = match search.parse_url("${x.image_base()}$size$path") { .Some(u) => u, .None => fail core.Error.internal("the TMDB image address is not a URL") }
+    let ask = search.Ask { url, agent: .Browser, cap: LARGEST_IMAGE, until: std.sys.Clock.now() + 20 * SECOND }
+    let bytes = search.fetch(ask) catch { e => fail core.Error.new(.NetworkUnavailable, "the TMDB picture could not be reached: ${search.FetchError.reason(e)}") }
+    let content_type = if path.ends_with(".png") { "image/png" } else if path.ends_with(".svg") { "image/svg+xml" } else if path.ends_with(".webp") { "image/webp" } else { "image/jpeg" }
+    (bytes, content_type)
+}

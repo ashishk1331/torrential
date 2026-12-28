@@ -38,7 +38,7 @@ struct ChangeReply { changes: Vec<core.Change> }
 impl web.wire.Wire for ChangeReply { fn of(mut r: web.wire.Reader, v: u32) -> ChangeReply { ChangeReply { changes: web.wire.need(mut r, v, "changes") } } }
 
 fn App.downloads_mounted(mut a: App) needs { Page } {
-    name_tab("Downloads · torrential")
+    name_tab("Downloads · wakko")
     a.downloads = DownloadsPage {}
 }
 
@@ -149,6 +149,13 @@ fn deed(busy: bool, words: [u8], title: [u8], move message: DownloadsMsg) -> web
     press(button_class(.Quiet, .Medium), .Downloads(move message), [disabled(busy), set_if(!title.is_empty(), "title", title)], [txt(words)])
 }
 
+/// Remove, with the trash can that says what it does at a glance.
+fn remove_deed(busy: bool, title: [u8], move message: DownloadsMsg) -> web.dom.Node needs { Page } {
+    press(button_class(.Quiet, .Medium), .Downloads(move message), [disabled(busy), set_if(!title.is_empty(), "title", title), set("aria-label", "Remove")], [
+        svg(web.icon.TRASH_16, "size-4 fill-current"),
+    ])
+}
+
 /// The `i`th download, drawn again when it or what its row remembers changed.
 fn download_part(a: App, i: u64) -> web.dom.Node needs { Page } {
     let row = a.downloads.rows[i]
@@ -173,10 +180,10 @@ pub fn download_row(a: App, i: u64) -> web.dom.Node needs { Page } {
         let failed = job.status is .Error { .. }
         let file_name = match row.file { .Some(f) => web.release.file_name(f.path), .None => "" }
         [
-            link(web.route.watch(id, .None), button_class(.Secondary, .Medium), [], [txt("Watch")]),
+            link(web.route.watch(id, .None), button_class(.Secondary, .Medium), [set("aria-label", "Watch"), set("title", "Watch")], [svg(web.icon.PLAY_16, "size-4 fill-current")]),
             // A plain download of a finished film under its own name, which the browser can resume when the connection drops.
             match row.file {
-                .Some(f) => el("a", button_class(.Quiet, .Medium), [set("href", web.release.file_url(id, f)), set("download", file_name), set("title", web.text.glue(["Downloads ", file_name, " to this device."]))], [txt("Save to this device")]),
+                .Some(f) => el("a", button_class(.Quiet, .Medium), [set("href", web.release.file_url(id, f)), set("download", file_name), set("aria-label", "Save to this device"), set("title", web.text.glue(["Downloads ", file_name, " to this device."]))], [svg(web.icon.ARROW_DOWN_16, "size-4 fill-current")]),
                 .None => none(),
             },
             if done { none() } else if failed || job.status is .Paused {
@@ -185,9 +192,9 @@ pub fn download_row(a: App, i: u64) -> web.dom.Node needs { Page } {
                 deed(row.busy, "Pause", "", .Act { id: id.clone(), deed: .Pause })
             },
             if job.place == core.Place.Plays {
-                deed(row.busy, "Remove", "Takes it off this list and deletes its files.", .Act { id: id.clone(), deed: .Remove })
+                remove_deed(row.busy, "Takes it off this list and deletes its files.", .Act { id: id.clone(), deed: .Remove })
             } else {
-                deed(row.busy, "Remove", "Takes it off this list. Asks whether to move its files to the Trash.", .Ask { id: id.clone(), on: true })
+                remove_deed(row.busy, "Takes it off this list. Asks whether to move its files to the Trash.", .Ask { id: id.clone(), on: true })
             },
         ]
     }
@@ -225,7 +232,7 @@ fn downloads_view(a: App) -> web.dom.Node needs { Page } {
             match a.downloads.notice { .Some(said) => el("p", "text-sm text-pretty text-pencil", [set("role", "status")], [txt(said)]), .None => none() },
             if a.jobs.all.is_empty() {
                 say("p", "max-w-[60ch] pt-4 text-base text-pretty text-pencil sm:text-sm", if a.jobs.link == Link.Connecting {
-                    "Connecting to the torrential engine."
+                    "Connecting to the wakko engine."
                 } else {
                     "Nothing has been downloaded yet. What you watch shows up here."
                 })

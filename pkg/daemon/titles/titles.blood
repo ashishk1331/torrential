@@ -239,6 +239,12 @@ pub fn page(ctx: daemon.Ctx, id: core.TitleId) -> core.TitlePage needs { Catalog
     }
 }
 
+/// Every title the person saved, in the order they saved them.
+pub fn Titles.saved(t: Titles) -> Vec<core.TitleCard> needs { std.sys.Fs } fails { core.Error } {
+    let found: Result<Vec<core.TitleCard>, core.Error> = t.shelf.with { mut s => try s.saved() }
+    found?
+}
+
 fn is_for(job: core.Job, id: core.TitleId) -> bool { match job.title { .Some(link) => link.title == id, .None => false } }
 
 /// For each title watched lately, its video to go on with, and the saved titles. A finished film, and a series the person has

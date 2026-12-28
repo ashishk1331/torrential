@@ -745,3 +745,28 @@ fn quote(mut out: str, s: str) {
     }
     std.text.push(mut out, "\"")
 }
+
+impl Wire for web.api.TmdbStatus {
+    fn of(mut r: Reader, v: u32) -> web.api.TmdbStatus {
+        web.api.TmdbStatus { configured: need(mut r, v, "configured"), connected: need(mut r, v, "connected"), username: maybe(mut r, v, "username"), account_id: maybe(mut r, v, "account_id") }
+    }
+}
+impl Wire for web.api.TmdbConnect { fn of(mut r: Reader, v: u32) -> web.api.TmdbConnect { web.api.TmdbConnect { auth_url: need(mut r, v, "auth_url") } } }
+impl Wire for web.api.TmdbCard {
+    fn of(mut r: Reader, v: u32) -> web.api.TmdbCard {
+        web.api.TmdbCard {
+            id: need(mut r, v, "id"), media_type: need(mut r, v, "media_type"), title: need(mut r, v, "title"), year: need(mut r, v, "year"),
+            poster: need(mut r, v, "poster"), rating: need(mut r, v, "rating"), overview: need(mut r, v, "overview"),
+        }
+    }
+}
+impl Wire for web.api.TmdbSection {
+    fn of(mut r: Reader, v: u32) -> web.api.TmdbSection {
+        web.api.TmdbSection { key: need(mut r, v, "key"), title: need(mut r, v, "title"), items: all(mut r, v, "items") }
+    }
+}
+impl Wire for web.api.TmdbHome {
+    fn of(mut r: Reader, v: u32) -> web.api.TmdbHome {
+        web.api.TmdbHome { configured: need(mut r, v, "configured"), connected: need(mut r, v, "connected"), username: maybe(mut r, v, "username"), sections: all(mut r, v, "sections") }
+    }
+}
