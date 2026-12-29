@@ -262,7 +262,7 @@ fn tmdb_sync(ctx: daemon.Ctx, asker: daemon.devices.Asker) -> daemon.tmdb.Home n
     ctx.tmdb.sync_saved(saved)?
 }
 
-const TMDB_PAGE: str = "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{{title}}</title><style>\n:root { color-scheme: dark; }\nhtml { background: #14120f; color: #bdb5a6; font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; }\nbody { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }\nmain { max-width: 28rem; }\nh1 { margin: 0 0 8px; font-size: 1.125rem; font-weight: 600; color: #f0e9dc; }\np { margin: 0 0 16px; }\na { color: #a6c79a; }\n</style></head><body><main><h1>{{title}}</h1><p>{{message}}</p><p><a href=\"/\">Return to wakko</a></p></main></body></html>\n"
+const TMDB_PAGE: str = "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>{{title}}</title><style>\n:root { color-scheme: dark; }\nhtml { background: #14120f; color: #bdb5a6; font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", sans-serif; }\nbody { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; }\nmain { max-width: 28rem; }\nh1 { margin: 0 0 8px; font-size: 1.125rem; font-weight: 600; color: #f0e9dc; }\np { margin: 0 0 16px; }\na { color: #a6c79a; }\n</style></head><body><main><h1>{{title}}</h1><p>{{message}}</p><p><a href=\"/\">Return to torrential</a></p></main></body></html>\n"
 const TMDB_PAGE_HEADERS: str = "Cache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'\r\n"
 
 fn escape_html(text: str) -> str { text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;") }
@@ -277,10 +277,10 @@ fn tmdb_callback(mut c: daemon.http.Connection, ctx: daemon.Ctx, request: daemon
     let result: Result<daemon.tmdb.Stored, core.Error> = if asker is .Local {
         try ctx.tmdb.callback(request.param("request_token"), approved)
     } else {
-        .Err(core.Error.new(.LocalOnly, "open wakko on the computer running the engine to finish connecting TMDB"))
+        .Err(core.Error.new(.LocalOnly, "open torrential on the computer running the engine to finish connecting TMDB"))
     }
     let (status, page) = match result {
-        .Ok(stored) => ("200 OK", tmdb_page("Connected to TMDB", "wakko is connected as ${stored.username}. You can close this tab and return to wakko.")),
+        .Ok(stored) => ("200 OK", tmdb_page("Connected to TMDB", "torrential is connected as ${stored.username}. You can close this tab and return to torrential.")),
         .Err(e) => ("400 Bad Request", tmdb_page("Could not connect to TMDB", e.message.clone())),
     }
     c.send(ctx, status, "text/html; charset=utf-8", TMDB_PAGE_HEADERS, std.bytes.of_str(page), request)?

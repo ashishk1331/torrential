@@ -266,7 +266,7 @@ fn picker_view(a: App) -> web.dom.Node needs { Page } {
     }
     if tvs.is_empty() && looking { kids.push(say("p", "px-2.5 py-2 text-sm text-soft", "Looking for TVs on this network…").keyed("looking")) }
     if tvs.is_empty() && p.looking is .Done {
-        kids.push(say("p", "px-2.5 py-2 text-sm text-pretty text-soft", "No TV answered. Check that the TV is on, on the same network as the computer running wakko, and that its DLNA or media sharing setting is on.").keyed("none"))
+        kids.push(say("p", "px-2.5 py-2 text-sm text-pretty text-soft", "No TV answered. Check that the TV is on, on the same network as the computer running torrential, and that its DLNA or media sharing setting is on.").keyed("none"))
     }
     if p.looking is .Failed(error) { kids.push(say("p", "px-2.5 py-2 text-sm text-pretty text-error", web.format.sentence(error.message)).keyed("failed")) }
     if p.error is .Some(error) {

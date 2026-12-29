@@ -180,7 +180,7 @@ fn App.problems(a: App) -> Vec<web.dom.Node> needs { Page } {
         let agent = core.text.ascii_lower(web.js.GLOBAL.get("navigator").get("userAgent").to_text())
         let container = if a.stage.media.container == "matroska" { "MKV" } else { a.stage.media.container.clone() }
         no_ffmpeg = a.problem("This file needs ffmpeg", .None,
-            say("p", "text-sm text-pretty text-soft", web.text.glue(["Browsers cannot read ", container, " files by themselves. wakko repackages them with ffmpeg as they download. Install it, then try again."])),
+            say("p", "text-sm text-pretty text-soft", web.text.glue(["Browsers cannot read ", container, " files by themselves. torrential repackages them with ffmpeg as they download. Install it, then try again."])),
             if std.text.contains(agent, "mac") { "brew install ffmpeg" } else { "sudo apt install ffmpeg" },
             [txt("To watch in a desktop player instead, run "), command.clone(), txt(".")], .Player(.Retry))
     }

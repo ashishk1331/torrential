@@ -31,7 +31,7 @@ pub struct SettingsPage {
 }
 
 fn App.settings_mounted(mut a: App) needs { Page } {
-    name_tab("Settings · wakko")
+    name_tab("Settings · torrential")
     a.settings = SettingsPage {}
     a.settings_poll()
     a.settings.poll = a.every(3000.0, .Settings(.Poll))
@@ -127,7 +127,7 @@ fn settings_view(a: App) -> web.dom.Node needs { Page } {
     let kids: Vec<web.dom.Node> = [
         div("flex flex-col gap-1", [
             say("h1", "text-lg font-medium text-ink", "Settings"),
-            say("p", "max-w-[60ch] text-base text-pretty text-pencil sm:text-sm", "wakko works without an account. Connect TMDB to sync your watchlist and get curated rows on the Search page."),
+            say("p", "max-w-[60ch] text-base text-pretty text-pencil sm:text-sm", "torrential works without an account. Connect TMDB to sync your watchlist and get curated rows on the Search page."),
         ]),
     ]
     if a.settings.state is .Failed(error) {
@@ -163,13 +163,13 @@ fn settings_view(a: App) -> web.dom.Node needs { Page } {
                 press(button_class(.Primary, .Large), .Settings(.Sync), [disabled(busy)], [txt("Sync saved titles")]),
                 press(button_class(.Secondary, .Large), .Settings(.Disconnect), [disabled(busy)], [txt("Disconnect")]),
             ]))
-            account.push(say("p", "max-w-[60ch] text-sm text-pencil", "Syncing adds the titles you saved in wakko to your TMDB watchlist. Your favorites and ratings from TMDB appear on the Search page."))
+            account.push(say("p", "max-w-[60ch] text-sm text-pencil", "Syncing adds the titles you saved in torrential to your TMDB watchlist. Your favorites and ratings from TMDB appear on the Search page."))
         } else {
             account.push(say("p", "text-base text-soft sm:text-sm", "Not connected."))
             account.push(press(button_class(.Primary, .Large), .Settings(.Connect), [disabled(busy)], [txt("Connect with TMDB")]))
             if a.settings.auth_url is .Some(url) {
                 account.push(div("flex flex-col items-start gap-2 rounded-xl bg-raised p-4", [
-                    say("p", "max-w-[60ch] text-base text-pretty text-soft sm:text-sm", "Approve wakko on TMDB, then return here. This page notices when the connection is complete."),
+                    say("p", "max-w-[60ch] text-base text-pretty text-soft sm:text-sm", "Approve torrential on TMDB, then return here. This page notices when the connection is complete."),
                     el("a", web.text.glue([button_class(.Primary, .Medium), " no-underline"]), [set("href", url), set("target", "_blank"), set("rel", "noopener noreferrer")], [txt("Open the TMDB approval page")]),
                 ]))
             }

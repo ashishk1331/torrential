@@ -38,7 +38,7 @@ struct ChangeReply { changes: Vec<core.Change> }
 impl web.wire.Wire for ChangeReply { fn of(mut r: web.wire.Reader, v: u32) -> ChangeReply { ChangeReply { changes: web.wire.need(mut r, v, "changes") } } }
 
 fn App.downloads_mounted(mut a: App) needs { Page } {
-    name_tab("Downloads · wakko")
+    name_tab("Downloads · torrential")
     a.downloads = DownloadsPage {}
 }
 
@@ -232,7 +232,7 @@ fn downloads_view(a: App) -> web.dom.Node needs { Page } {
             match a.downloads.notice { .Some(said) => el("p", "text-sm text-pretty text-pencil", [set("role", "status")], [txt(said)]), .None => none() },
             if a.jobs.all.is_empty() {
                 say("p", "max-w-[60ch] pt-4 text-base text-pretty text-pencil sm:text-sm", if a.jobs.link == Link.Connecting {
-                    "Connecting to the wakko engine."
+                    "Connecting to the torrential engine."
                 } else {
                     "Nothing has been downloaded yet. What you watch shows up here."
                 })

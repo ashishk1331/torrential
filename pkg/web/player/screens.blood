@@ -105,7 +105,7 @@ fn App.title_failed(a: App, error: web.api.Error) -> web.dom.Node needs { Page }
             div("flex flex-wrap gap-2", [
                 button(.Primary, .Medium, "Try again", .Player(.Retry)).with(focused(a.tv)),
                 if a.player.source.is_some() {
-                    link_to(web.route.play(video, .None), true, look, [], [txt("Let wakko choose")])
+                    link_to(web.route.play(video, .None), true, look, [], [txt("Let torrential choose")])
                 } else {
                     link(web.route.title(title_of(video), .None, .Some(a.player.coming[0].attempt.video.clone())), look, [], [txt("Choose a source")])
                 },

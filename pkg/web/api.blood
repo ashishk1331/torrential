@@ -20,7 +20,7 @@ pub const STREAM_ENDED_EARLY: str = "stream_ended_early"
 pub fn unreachable() -> Error {
     Error {
         code: ENGINE_UNREACHABLE,
-        message: "Cannot reach the wakko engine.",
+        message: "Cannot reach the torrential engine.",
         hint: .Some("Run torrential web in a terminal to start it, then try again."),
     }
 }
