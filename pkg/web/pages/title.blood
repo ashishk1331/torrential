@@ -228,7 +228,7 @@ pub fn details_view(a: App) -> web.dom.Node needs { Page } {
     let play: Vec<web.dom.Node> = match primary {
         .Some(p) => [
             link(web.route.play(p.video, .None), button_class(.Primary, .Large), [], [
-                svg(web.icon.PLAY_16, "size-4 fill-paper"),
+                svg(if p.label == "Resume" { web.icon.RESUME_16 } else { web.icon.PLAY_16 }, "size-4 fill-paper"),
                 txt(p.label),
                 if p.left.is_empty() { none() } else { say("span", "font-normal text-paper/65 tabular-nums", p.left) },
             ]),

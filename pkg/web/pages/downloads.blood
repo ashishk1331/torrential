@@ -144,7 +144,14 @@ fn job_facts(job: core.Job) -> str {
     if done || share(p).is_none() { facts } else { web.text.glue([facts, " · ", web.format.percent(share(p) ?? 0.0)]) }
 }
 
-/// One of the things to do about a download.
+/// Resume or retry with an arrow icon and its words.
+fn resume_deed(busy: bool, words: [u8], move message: DownloadsMsg) -> web.dom.Node needs { Page } {
+    press(button_class(.Quiet, .Medium), .Downloads(move message), [disabled(busy)], [
+        svg(web.icon.RESUME_16, "size-4 fill-current"),
+        txt(words),
+    ])
+}
+
 fn deed(busy: bool, words: [u8], title: [u8], move message: DownloadsMsg) -> web.dom.Node needs { Page } {
     press(button_class(.Quiet, .Medium), .Downloads(move message), [disabled(busy), set_if(!title.is_empty(), "title", title)], [txt(words)])
 }
@@ -187,7 +194,7 @@ pub fn download_row(a: App, i: u64) -> web.dom.Node needs { Page } {
                 .None => none(),
             },
             if done { none() } else if failed || job.status is .Paused {
-                deed(row.busy, if failed { "Retry" } else { "Resume" }, "", .Act { id: id.clone(), deed: .Resume })
+                resume_deed(row.busy, if failed { "Retry" } else { "Resume" }, .Act { id: id.clone(), deed: .Resume })
             } else {
                 deed(row.busy, "Pause", "", .Act { id: id.clone(), deed: .Pause })
             },
