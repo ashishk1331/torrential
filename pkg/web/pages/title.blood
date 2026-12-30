@@ -227,7 +227,7 @@ pub fn details_view(a: App) -> web.dom.Node needs { Page } {
     let named = say("span", "text-4xl font-semibold tracking-tight text-balance text-ink sm:text-5xl", d.card.name)
     let play: Vec<web.dom.Node> = match primary {
         .Some(p) => [
-            link(web.route.play(p.video, .None), button_class(.Primary, .Large), [], [
+            link(web.route.play(p.video, .None), web.text.glue([button_class(.Primary, .Large), " max-sm:w-full"]), [], [
                 svg(if p.label == "Resume" { web.icon.RESUME_16 } else { web.icon.PLAY_16 }, "size-4 fill-paper"),
                 txt(p.label),
                 if p.left.is_empty() { none() } else { say("span", "font-normal text-paper/65 tabular-nums", p.left) },
@@ -241,14 +241,19 @@ pub fn details_view(a: App) -> web.dom.Node needs { Page } {
         txt(if page.saved { "Saved" } else { "Save" }),
     ]))
     let series = d.card.kind == core.TitleKind.Series
-    box("main", "flex flex-col gap-12 pt-[min(24vh,--spacing(52))]", [
-        box("section", "flex max-w-xl flex-col gap-5", [
-            box("h1", "flex min-h-24 items-end sm:min-h-32", [if d.art.logo { logo(a, web.api.art_url(id, .Logo), d.card.name, named) } else { named }]),
+    let synopsis = match d.synopsis { .Some(s) => if s.is_empty() { none() } else { say("p", "max-w-[60ch] text-base text-pretty text-soft short:text-sm", s) }, .None => none() }
+    let starring = if d.cast.is_empty() { none() } else { say("p", "text-sm text-pretty text-pencil", web.text.glue(["Starring ", web.format.list(d.cast)])) }
+    let actions = div("flex flex-wrap items-center gap-2 pt-1 short:order-none short:gap-1.5 short:pt-0", play)
+    let top = div("flex max-w-xl flex-col gap-5 short:grid short:max-w-none short:grid-cols-2 short:gap-x-6 short:gap-y-3", [
+        div("contents short:flex short:min-w-0 short:flex-col short:gap-3", [
+            box("h1", "flex min-h-24 items-end sm:min-h-32 short:min-h-12 short:h-12 short:overflow-hidden", [if d.art.logo { logo(a, web.api.art_url(id, .Logo), d.card.name, named) } else { named }]),
             facts_view(page),
-            match d.synopsis { .Some(s) => if s.is_empty() { none() } else { say("p", "max-w-[60ch] text-base text-pretty text-soft", s) }, .None => none() },
-            if d.cast.is_empty() { none() } else { say("p", "text-sm text-pretty text-pencil", web.text.glue(["Starring ", web.format.list(d.cast)])) },
-            div("flex flex-wrap items-center gap-2 pt-1", play),
+            div("contents short:block short:order-none", [actions]),
         ]),
+        div("contents short:flex short:min-w-0 short:flex-col short:gap-3", [synopsis, starring]),
+    ])
+    box("main", "flex flex-col gap-12 pt-[min(24vh,--spacing(52))] short:grid short:gap-5 short:pt-2", [
+        top,
         if a.title.listed.is_empty() { none() } else { sources_view(a, page, series).keyed(a.title.listed) },
         if series { episodes_view(a, page) } else { none() },
     ])
