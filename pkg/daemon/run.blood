@@ -212,6 +212,7 @@ fn owner_config(env: Env, paths: Paths, settings: daemon.config.Config, download
 /// Where the files of a download in a folder the person chose go when they delete them. A test engine never uses the person's
 /// Trash: `TRASH` names its own, or it keeps one beside its state.
 fn trash_of(env: Env, paths: Paths) -> Trash {
+    if env.get("TORRENTIAL_DELETE") == Option.Some("permanent") { return .Permanent }
     if env.is_test() { return .At(env.hook(daemon.hooks.TRASH) ?? daemon.files.join(paths.state, "trash")) }
     Trash.system(env.get("XDG_DATA_HOME") ?? daemon.files.join(env.home() ?? "/", ".local/share"))
 }
