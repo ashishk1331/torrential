@@ -134,22 +134,22 @@ fn line(args: Vec<str>) -> str { core.text.join(args, " ") }
 test "a stream copies what browsers decode and converts the rest" {
     let film = film_of("hevc", [("ac3", false), ("aac", true)])
     let tail = "-map_chapters -1 -map_metadata -1 -avoid_negative_ts disabled -movflags frag_keyframe+empty_moov+default_base_moof+frag_discont -f mp4 pipe:1"
-    assert line(daemon.media.ffmpeg.stream(URL, film, 3000.5, .None, .Copy, .X264, false))
+    assert line(daemon.media.ffmpeg.stream(URL, film, 3000.5, .None, .Copy, .X264, false, .None))
         == "-v error -nostdin -ss 3000.500 -copyts -i $URL -map 0:0 -c:v copy -tag:v hvc1 -map 0:2 -c:a copy $tail"
-    assert line(daemon.media.ffmpeg.stream(URL, film_of("h264", [("ac3", false)]), 0.0, .Some(1), .Copy, .X264, false))
+    assert line(daemon.media.ffmpeg.stream(URL, film_of("h264", [("ac3", false)]), 0.0, .Some(1), .Copy, .X264, false, .None))
         == "-v error -nostdin -copyts -i $URL -map 0:0 -c:v copy -map 0:1 -c:a aac -ac 2 -b:a 192k $tail"
     let fit = "-vf scale=w='min(1920,iw)':h='min(1080,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,format=yuv420p -g 48"
-    assert line(daemon.media.ffmpeg.stream(URL, film_of("mpeg4", []), -4.0, .Some(7), .H264, .VideoToolbox, false))
+    assert line(daemon.media.ffmpeg.stream(URL, film_of("mpeg4", []), -4.0, .Some(7), .H264, .VideoToolbox, false, .None))
         == "-v error -nostdin -copyts -i $URL -map 0:0 $fit -c:v h264_videotoolbox -profile:v high -b:v 8M $tail"
-    assert line(daemon.media.ffmpeg.stream(URL, film, 1.0, .None, .H264, .X264, false))
+    assert line(daemon.media.ffmpeg.stream(URL, film, 1.0, .None, .H264, .X264, false, .None))
         .contains("$fit -c:v libx264 -preset veryfast -crf 21 -profile:v high -map 0:2")
 }
 
 test "a paced conversion reads at one and a half times its speed after a minute" {
     let film = film_of("h264", [("aac", true)])
-    assert line(daemon.media.ffmpeg.stream(URL, film, 600.0, .None, .Copy, .X264, true))
+    assert line(daemon.media.ffmpeg.stream(URL, film, 600.0, .None, .Copy, .X264, true, .None))
         .starts_with("-v error -nostdin -ss 600.000 -readrate 1.5 -readrate_initial_burst 60 -copyts -i $URL")
-    assert line(daemon.media.ffmpeg.embedded_subtitles(URL, 3, 0.0, true))
+    assert line(daemon.media.ffmpeg.embedded_subtitles(URL, 3, 0.0, true, .None))
         == "-v error -nostdin -readrate 1.5 -readrate_initial_burst 60 -copyts -i $URL -map 0:3 -c:s webvtt -avoid_negative_ts disabled -flush_packets 1 -f webvtt pipe:1"
 }
 
@@ -212,9 +212,9 @@ test "ffprobe and ffmpeg are run, and what they say is read" {
         assert paces(script(root, "slow", "#!/bin/sh\nexec sleep 20\n")?).is_none()
 
         let failing = script(root, "bad", "#!/bin/sh\necho '[mov @ 0x1] moov atom not found' >&2; exit 1\n")?
-        let bad: Result<Media, core.Error> = try { probe(failing, URL, "film.mp4")? }
+        let bad: Result<Media, core.Error> = try { probe(failing, URL, "film.mp4", .None)? }
         assert bad is .Err(e) && e.message == "ffprobe cannot read film.mp4: moov atom not found"
-        assert probe(script(root, "good", "#!/bin/sh\necho '{\"format\":{\"format_name\":\"avi\"}}'\n")?, URL, "film.avi")?.container == "avi"
+        assert probe(script(root, "good", "#!/bin/sh\necho '{\"format\":{\"format_name\":\"avi\"}}'\n")?, URL, "film.avi", .None)?.container == "avi"
 
         let drawn = daemon.media.thumbnail.draw(script(root, "draw", "#!/bin/sh\nprintf jpeg\n")?, "/film", "film", 3.0)?
         assert std.text.from_utf8_lossy(drawn) == "jpeg"

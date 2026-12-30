@@ -35,8 +35,11 @@ pub enum Encoder {
 
 pub fn Encoder.of_host() -> Encoder { if std.os.macos() { .VideoToolbox } else { .X264 } }
 
-pub fn probe(url: str) -> Vec<str> {
-    ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters", url.clone()]
+pub fn probe(url: str, headers: Option<str>) -> Vec<str> {
+    let args: Vec<str> = ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters"]
+    if headers is .Some(value) { add(mut args, ["-headers", value.clone()]) }
+    args.push(url.clone())
+    args
 }
 
 /// A JPEG of the frame at `t` seconds, 240 pixels wide, written to stdout. ffmpeg reads the file on disk and not
@@ -66,8 +69,8 @@ pub fn paces(version: str) -> bool {
 
 /// A fragmented MP4 of the file at `url` from `t` seconds on, written to stdout: its video, and `audio` as AAC. With
 /// `paced`, ffmpeg reads no faster than the video plays, past a burst.
-pub fn stream(url: str, media: daemon.media.Media, t: f64, audio: Option<u32>, picture: Picture, encoder: Encoder, paced: bool) -> Vec<str> {
-    let args = opening(url, t, paced)
+pub fn stream(url: str, media: daemon.media.Media, t: f64, audio: Option<u32>, picture: Picture, encoder: Encoder, paced: bool, headers: Option<str>) -> Vec<str> {
+    let args = opening(url, t, paced, headers)
     if media.video is .Some(video) {
         add(mut args, ["-map", "0:${video.stream}"])
         match picture {
@@ -97,8 +100,8 @@ pub fn stream(url: str, media: daemon.media.Media, t: f64, audio: Option<u32>, p
 
 /// WebVTT of the subtitle track `stream` of the file at `url` from `t` seconds on, on the file's own timeline. With
 /// `paced`, ffmpeg reads no faster than the video plays, past a burst.
-pub fn embedded_subtitles(url: str, stream: u32, t: f64, paced: bool) -> Vec<str> {
-    let args = opening(url, t, paced)
+pub fn embedded_subtitles(url: str, stream: u32, t: f64, paced: bool, headers: Option<str>) -> Vec<str> {
+    let args = opening(url, t, paced, headers)
     add(mut args, ["-map", "0:$stream", "-c:s", "webvtt", "-avoid_negative_ts", "disabled"])
     add(mut args, ["-flush_packets", "1", "-f", "webvtt", "pipe:1"])
     args
@@ -119,12 +122,13 @@ pub fn subtitle_format(name: str) -> Option<str> {
 }
 
 /// The arguments before the output's: where to start, how fast to read, and what.
-fn opening(url: str, t: f64, paced: bool) -> Vec<str> {
+fn opening(url: str, t: f64, paced: bool, headers: Option<str>) -> Vec<str> {
     let args: Vec<str> = ["-v", "error", "-nostdin"]
     // A conversion from the start has no seek: a seek reads the file's index, which a Matroska file keeps at its
     // end, and playing from the beginning would wait for the last piece of the download.
     if std.f64.is_finite(t) && t > 0.0 { add(mut args, ["-ss", seconds(t)]) }
     if paced { add(mut args, ["-readrate", READ_RATE, "-readrate_initial_burst", READ_BURST]) }
+    if headers is .Some(value) { add(mut args, ["-headers", value.clone()]) }
     add(mut args, ["-copyts", "-i", url.clone()])
     args
 }

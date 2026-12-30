@@ -189,3 +189,10 @@ test "fuzz: whatever a client sends is read, waited on or refused" (seed: u64) {
     let bytes: [u8] = text
     match head(bytes) { .Whole(_, n) => assert n <= bytes.len, _ => {} }
 }
+
+test "the app cookie is read separately from the device cookie" {
+    let r = request_of("GET / HTTP/1.1\r\ncookie: Torrential_Device=AB12; torrential_app=00ff\r\n\r\n") ?? return assert false
+    assert r.cookie == .Some("ab12")
+    assert r.app_secret == .Some("00ff")
+    assert same_secret("00ff", "00ff") && !same_secret("00ff", "00fe")
+}

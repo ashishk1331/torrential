@@ -57,6 +57,11 @@ fn serve_home(env: Env, paths: Paths, service: bool, http_port: Option<u16>, ser
 
 /// The settings, once the state folder is there and fit for the engine.
 fn load(env: Env, paths: Paths, server: bool) -> daemon.config.Config needs { std.sys.Fs, host.Calls } fails { core.Error } {
+    if env.get("TORRENTIAL_APP_SECRET") is .Some(value) {
+        if value.len() != 64 || std.text.skip_bytes(value, 0, { b => std.text.is_ascii_hexdigit(b) }) != 64 {
+            fail core.Error.new(.Usage, "TORRENTIAL_APP_SECRET must be 64 hex digits")
+        }
+    }
     let settings = daemon.config.Config.load(paths, env)?
     if server { settings.exposure.server = true }
     match (try paths.make_state()) { .Ok(_) => {}, .Err(e) => fail core.Error.new(.StateCorrupt, "cannot create ${paths.state}: ${daemon.files.why(e)}") }
@@ -211,6 +216,12 @@ fn owner_config(env: Env, paths: Paths, settings: daemon.config.Config, download
 
 /// Where the files of a download in a folder the person chose go when they delete them. A test engine never uses the person's
 /// Trash: `TRASH` names its own, or it keeps one beside its state.
+fn app_secret_of(env: Env) -> Option<str> {
+    let value = env.get("TORRENTIAL_APP_SECRET") ?? return .None
+    if value.len() != 64 || std.text.skip_bytes(value, 0, { b => std.text.is_ascii_hexdigit(b) }) != 64 { return .Some("") }
+    .Some(value)
+}
+
 fn trash_of(env: Env, paths: Paths) -> Trash {
     if env.is_test() { return .At(env.hook(daemon.hooks.TRASH) ?? daemon.files.join(paths.state, "trash")) }
     Trash.system(env.get("XDG_DATA_HOME") ?? daemon.files.join(env.home() ?? "/", ".local/share"))

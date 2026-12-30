@@ -53,8 +53,8 @@ pub fn paces(program: str) -> Option<bool> needs { std.sys.Process } {
 }
 
 /// What `ffprobe` says is inside the file at `url`, named `name`.
-pub fn probe(ffprobe: str, url: str, name: str) -> Media needs { std.sys.Process } fails { core.Error } {
-    let ran = match (try daemon.process.run(ffprobe, daemon.media.ffmpeg.probe(url), .None)) {
+pub fn probe(ffprobe: str, url: str, name: str, headers: Option<str>) -> Media needs { std.sys.Process } fails { core.Error } {
+    let ran = match (try daemon.process.run(ffprobe, daemon.media.ffmpeg.probe(url, headers), .None)) {
         .Ok(ran) => ran,
         .Err(e) => fail daemon.ffmpeg.cannot_run(ffprobe, e),
     }
@@ -67,16 +67,16 @@ pub fn probe(ffprobe: str, url: str, name: str) -> Media needs { std.sys.Process
 
 /// The command that converts the file at `url`, named `name`, to a fragmented MP4 from `t` seconds on, with audio
 /// track `audio` or the default one, and the picture copied or made H.264.
-pub fn stream(program: str, url: str, name: str, media: Media, t: f64, audio: Option<u32>, picture: daemon.media.ffmpeg.Picture, paced: bool) -> Conversion fails { core.Error } {
+pub fn stream(program: str, url: str, name: str, media: Media, t: f64, audio: Option<u32>, picture: daemon.media.ffmpeg.Picture, paced: bool, headers: Option<str>) -> Conversion fails { core.Error } {
     if media.video.is_none() { fail core.Error.new(.NoSelection, "$name has no video track") }
     if audio is .Some(n) {
         if media.audio_track(audio).is_none() { fail core.Error.new(.Usage, "$name has no audio track at stream $n") }
     }
-    Conversion { program: program.clone(), args: daemon.media.ffmpeg.stream(url, media, t, audio, picture, daemon.media.ffmpeg.Encoder.of_host(), paced) }
+    Conversion { program: program.clone(), args: daemon.media.ffmpeg.stream(url, media, t, audio, picture, daemon.media.ffmpeg.Encoder.of_host(), paced, headers) }
 }
 
 /// The command that writes WebVTT of the subtitle track at `stream` inside the file at `url` from `t` seconds on.
-pub fn subtitles(program: str, url: str, name: str, media: Media, stream: u32, t: f64, paced: bool) -> Conversion fails { core.Error } {
+pub fn subtitles(program: str, url: str, name: str, media: Media, stream: u32, t: f64, paced: bool, headers: Option<str>) -> Conversion fails { core.Error } {
     let at = media.subtitles.find_index { track => track.stream == stream }
     match at {
         .None => fail core.Error.new(.NotFound, "$name has no subtitle track at stream $stream"),
@@ -84,7 +84,7 @@ pub fn subtitles(program: str, url: str, name: str, media: Media, stream: u32, t
             fail core.Error.new(.Usage, "stream $stream of $name holds pictures, not text").hinted("picture subtitles cannot be shown in the web player yet")
         },
     }
-    Conversion { program: program.clone(), args: daemon.media.ffmpeg.embedded_subtitles(url, stream, t, paced) }
+    Conversion { program: program.clone(), args: daemon.media.ffmpeg.embedded_subtitles(url, stream, t, paced, headers) }
 }
 
 /// The error for a subtitle file of `size` bytes that is too large to be one.

@@ -80,7 +80,7 @@ pub fn tracks_of(ctx: daemon.Ctx, id: core.TorrentId, index: u32) -> Media needs
     let found = ctx.ffmpeg.found()
     match found {
         .Installed(programs) | .Fetched(programs) => {
-            let media = probe(programs.ffprobe, daemon.http.url(ctx.http_port, id, index, name), name)?
+            let media = probe(programs.ffprobe, daemon.http.url(ctx.http_port, id, index, name), name, app_headers(ctx))?
             ctx.media.probes.with { mut p => p.put((id, index), media) }
             media
         }
@@ -99,17 +99,19 @@ pub fn tracks_of(ctx: daemon.Ctx, id: core.TorrentId, index: u32) -> Media needs
 pub fn stream_of(ctx: daemon.Ctx, id: core.TorrentId, index: u32, t: f64, audio: Option<u32>, picture: daemon.media.ffmpeg.Picture) -> Conversion
     needs { Reading } fails { core.Error } {
     let program = ctx.ffmpeg.now()?.ffmpeg
+    let headers = app_headers(ctx)
     let media = tracks_of(ctx, id, index)?
     let name = name(ctx.stream_file(id, index)?)
     let url = daemon.http.url(ctx.http_port, id, index, name)
-    let conversion = stream(program, url, name, media, t, audio, picture, true)?
-    if ctx.media.is_paced(program) { conversion } else { stream(program, url, name, media, t, audio, picture, false)? }
+    let conversion = stream(program, url, name, media, t, audio, picture, true, headers)?
+    if ctx.media.is_paced(program) { conversion } else { stream(program, url, name, media, t, audio, picture, false, headers)? }
 }
 
 /// The command that writes WebVTT of the subtitle track at `stream` inside file `index` of a download from `t` seconds on, or
 /// with no stream, of that file itself, a subtitle file.
 pub fn subtitles_of(ctx: daemon.Ctx, id: core.TorrentId, index: u32, stream: Option<u32>, t: f64) -> Conversion needs { Reading } fails { core.Error } {
     let program = ctx.ffmpeg.now()?.ffmpeg
+    let headers = app_headers(ctx)
     let file = ctx.stream_file(id, index)?
     let name = name(file)
     match stream {
@@ -123,8 +125,16 @@ pub fn subtitles_of(ctx: daemon.Ctx, id: core.TorrentId, index: u32, stream: Opt
         .Some(track) => {
             let media = tracks_of(ctx, id, index)?
             let url = daemon.http.url(ctx.http_port, id, index, name)
-            let conversion = subtitles(program, url, name, media, track, t, true)?
-            if ctx.media.is_paced(program) { conversion } else { subtitles(program, url, name, media, track, t, false)? }
+            let conversion = subtitles(program, url, name, media, track, t, true, headers)?
+            if ctx.media.is_paced(program) { conversion } else { subtitles(program, url, name, media, track, t, false, headers)? }
         }
+    }
+}
+
+/// The cookie ffmpeg sends on its loopback reads when the on-device app secret is set.
+pub fn app_headers(ctx: daemon.Ctx) -> Option<str> {
+    match ctx.app_secret {
+        .Some(secret) => .Some("Cookie: torrential_app=$secret\r\n"),
+        .None => .None,
     }
 }

@@ -14,6 +14,8 @@ pub struct Ctx {
     pub assets: Vec<daemon.web.Asset>
     /// The tracks and thumbnails of the videos the engine has read.
     pub media: daemon.media.State
+    /// The secret the on-device app must present as a cookie over loopback.
+    pub app_secret: Option<str> = .None
     /// The ffmpeg that converts what a screen cannot read.
     pub ffmpeg: daemon.ffmpeg.fetch.Ffmpeg
     /// What the web app's API remembers between requests.
