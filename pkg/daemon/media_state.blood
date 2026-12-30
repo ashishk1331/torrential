@@ -103,8 +103,8 @@ pub fn stream_of(ctx: daemon.Ctx, id: core.TorrentId, index: u32, t: f64, audio:
     let media = tracks_of(ctx, id, index)?
     let name = name(ctx.stream_file(id, index)?)
     let url = daemon.http.url(ctx.http_port, id, index, name)
-    let conversion = stream(program, url, name, media, t, audio, picture, true, headers)?
-    if ctx.media.is_paced(program) { conversion } else { stream(program, url, name, media, t, audio, picture, false, headers)? }
+    let conversion = stream(program, url, name, media, t, audio, picture, ctx.h264_encoder, true, headers)?
+    if ctx.media.is_paced(program) { conversion } else { stream(program, url, name, media, t, audio, picture, ctx.h264_encoder, false, headers)? }
 }
 
 /// The command that writes WebVTT of the subtitle track at `stream` inside file `index` of a download from `t` seconds on, or

@@ -30,10 +30,15 @@ pub enum Picture {
 pub enum Encoder {
     /// Apple's hardware encoder.
     VideoToolbox,
+    /// Android's hardware encoder.
+    MediaCodec,
     X264,
 }
 
-pub fn Encoder.of_host() -> Encoder { if std.os.macos() { .VideoToolbox } else { .X264 } }
+pub fn Encoder.of_host(env: daemon.Env) -> Encoder {
+    if env.get("TORRENTIAL_H264_ENCODER") == Option.Some("mediacodec") { return .MediaCodec }
+    if std.os.macos() { .VideoToolbox } else { .X264 }
+}
 
 pub fn probe(url: str, headers: Option<str>) -> Vec<str> {
     let args: Vec<str> = ["-v", "error", "-print_format", "json", "-show_format", "-show_streams", "-show_chapters"]
@@ -83,6 +88,7 @@ pub fn stream(url: str, media: daemon.media.Media, t: f64, audio: Option<u32>, p
                 add(mut args, ["-vf", FIT, "-g", daemon.media.decimal(between)])
                 match encoder {
                     .VideoToolbox => add(mut args, ["-c:v", "h264_videotoolbox", "-profile:v", "high", "-b:v", bitrate(video.height)]),
+                    .MediaCodec => add(mut args, ["-c:v", "h264_mediacodec", "-b:v", bitrate(video.height)]),
                     .X264 => add(mut args, ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-profile:v", "high"]),
                 }
             }

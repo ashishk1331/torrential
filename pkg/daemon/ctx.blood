@@ -16,6 +16,8 @@ pub struct Ctx {
     pub media: daemon.media.State
     /// The secret the on-device app must present as a cookie over loopback.
     pub app_secret: Option<str> = .None
+    /// The H.264 encoder the engine uses for conversion.
+    pub h264_encoder: daemon.media.ffmpeg.Encoder = .X264
     /// The ffmpeg that converts what a screen cannot read.
     pub ffmpeg: daemon.ffmpeg.fetch.Ffmpeg
     /// What the web app's API remembers between requests.

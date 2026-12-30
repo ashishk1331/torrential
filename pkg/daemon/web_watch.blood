@@ -86,6 +86,16 @@ fn seconds(request: daemon.http.Request) -> Option<f64> fails { core.Error } {
     .Some(read ?? fail not_a_number("t", text))
 }
 
+/// Rewrites a MediaCodec conversion once to software x264 when the hardware encoder cannot start.
+fn retry_without_mediacodec(conversion: daemon.media.Conversion) -> Option<daemon.media.Conversion> {
+    let found = false
+    let args: Vec<str> = []
+    for arg in conversion.args {
+        if arg == "h264_mediacodec" { args.push("libx264".clone()); found = true } else { args.push(arg.clone()) }
+    }
+    if found { .Some(daemon.media.Conversion { program: conversion.program.clone(), args, input: conversion.input.clone() }) } else { .None }
+}
+
 /// Runs a conversion and sends what it writes as it writes it. The program is killed as soon as the browser leaves, and waits
 /// while the browser reads nothing.
 fn daemon.http.Connection.convert(mut c: daemon.http.Connection, ctx: daemon.Ctx, request: daemon.http.Request, conversion: daemon.media.Conversion, content_type: str) -> bool
@@ -111,7 +121,10 @@ fn daemon.http.Connection.convert(mut c: daemon.http.Connection, ctx: daemon.Ctx
                     daemon.log.say("ffmpeg stopped while converting for the web player: ${done.complaint}")
                     fail daemon.http.Gone {}
                 }
-                (false, false) => c.json(ctx, "502 Bad Gateway", failed(core.Error.new(.Internal, "ffmpeg cannot convert this file: ${done.complaint}")), request)?,
+                (false, false) => match retry_without_mediacodec(conversion.clone()) {
+                    .Some(retry) => return c.convert(ctx, request, retry, content_type)?,
+                    .None => c.json(ctx, "502 Bad Gateway", failed(core.Error.new(.Internal, "ffmpeg cannot convert this file: ${done.complaint}")), request)?,
+                },
             }
         }
     }
