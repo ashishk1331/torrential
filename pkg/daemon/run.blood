@@ -57,11 +57,7 @@ fn serve_home(env: Env, paths: Paths, service: bool, http_port: Option<u16>, ser
 
 /// The settings, once the state folder is there and fit for the engine.
 fn load(env: Env, paths: Paths, server: bool) -> daemon.config.Config needs { std.sys.Fs, host.Calls } fails { core.Error } {
-    if env.get("TORRENTIAL_APP_SECRET") is .Some(value) {
-        if value.len() != 64 || std.text.skip_bytes(value, 0, { b => std.text.is_ascii_hexdigit(b) }) != 64 {
-            fail core.Error.new(.Usage, "TORRENTIAL_APP_SECRET must be 64 hex digits")
-        }
-    }
+    let _host = daemon.app_host.parse(env)?
     let settings = daemon.config.Config.load(paths, env)?
     if server { settings.exposure.server = true }
     match (try paths.make_state()) { .Ok(_) => {}, .Err(e) => fail core.Error.new(.StateCorrupt, "cannot create ${paths.state}: ${daemon.files.why(e)}") }

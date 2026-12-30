@@ -1,0 +1,46 @@
+name: Android engine
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pkg/**"
+      - ".github/workflows/android-engine.yml"
+  workflow_dispatch:
+
+jobs:
+  android-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/toolchain
+      - uses: android-actions/setup-android@v3
+      - name: Install the NDK
+        run: sdkmanager "ndk;27.2.12479018"
+      - name: Build cli.main for android-arm64
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
+        run: |
+          blood build --target android-arm64 --opt z --strip-blame cli.main
+          bin=$(find build -type f \( -name torrential -o -name libtorrential.so \) | head -1)
+          test -n "$bin"
+          mkdir -p dist
+          cp "$bin" dist/libtorrential.so
+          readelf -lW dist/libtorrential.so | tee dist/segments.txt
+          if readelf -lW dist/libtorrential.so | awk '/LOAD/ { if (strtonum($2) % 16384 != 0) exit 1 }'; then :; else
+            echo "segment alignment below 16 KB" >&2; exit 1
+          fi
+          if ! readelf -lW dist/libtorrential.so | grep -q '/system/bin/linker64'; then
+            echo "Android target does not use /system/bin/linker64" >&2; exit 1
+          fi
+          tar -czf dist/torrential-android-arm64.tar.gz -C dist libtorrential.so
+          sha256sum dist/torrential-android-arm64.tar.gz > dist/torrential-android-arm64.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: torrential-android-arm64
+          path: |
+            dist/torrential-android-arm64.tar.gz
+            dist/torrential-android-arm64.tar.gz.sha256
+          if-no-files-found: error

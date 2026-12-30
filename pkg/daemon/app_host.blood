@@ -1,0 +1,56 @@
+/// Settings the Android shell passes to the engine. Every variable is optional for desktop, server and CLI.
+namespace daemon.app_host
+
+@derive(Eq, Show)
+pub enum DeleteMode { Trash, Permanent }
+@derive(Eq, Show)
+pub enum EncoderChoice { Auto, MediaCodec }
+
+pub struct NetworkFile {
+    pub dns: Vec<str> = []
+    pub interfaces: Vec<str> = []
+    pub hold: bool = true,
+}
+
+pub struct Host {
+    pub app_secret: Option<str> = .None,
+    pub network_file: Option<str> = .None,
+    pub delete_mode: DeleteMode = .Trash,
+    pub h264_encoder: EncoderChoice = .Auto,
+}
+
+pub fn parse(env: daemon.Env) -> Host fails { core.Error } {
+    let out = Host {}
+    if env.get("TORRENTIAL_APP_SECRET") is .Some(secret) {
+        if secret.len() != 64 || std.text.skip_bytes(secret, 0, { b => std.text.is_ascii_hexdigit(b) }) != 64 {
+            fail core.Error.new(.Usage, "TORRENTIAL_APP_SECRET must be 64 hex digits")
+        }
+        out.app_secret = .Some(secret.clone())
+    }
+    if env.get("TORRENTIAL_NETWORK_FILE") is .Some(path) {
+        if core.text.trim(path).is_empty() { fail core.Error.new(.Usage, "TORRENTIAL_NETWORK_FILE must name a file") }
+        out.network_file = .Some(path.clone())
+    }
+    if env.get("TORRENTIAL_DELETE") is .Some(value) {
+        if value != "permanent" { fail core.Error.new(.Usage, "TORRENTIAL_DELETE only accepts permanent") }
+        out.delete_mode = .Permanent
+    }
+    if env.get("TORRENTIAL_H264_ENCODER") is .Some(value) {
+        if value != "mediacodec" { fail core.Error.new(.Usage, "TORRENTIAL_H264_ENCODER only accepts mediacodec") }
+        out.h264_encoder = .MediaCodec
+    }
+    out
+}
+
+test "an unset Android environment keeps every setting at its default" {
+    assert parse(daemon.Env.of([]))?.app_secret.is_none()
+    assert parse(daemon.Env.of([("TORRENTIAL_DELETE", "permanent")]))?.delete_mode == DeleteMode.Permanent
+    assert parse(daemon.Env.of([("TORRENTIAL_H264_ENCODER", "mediacodec")]))?.h264_encoder == EncoderChoice.MediaCodec
+}
+
+test "an invalid Android variable stops the engine" {
+    for pair in [("TORRENTIAL_APP_SECRET", "short"), ("TORRENTIAL_DELETE", "trash"), ("TORRENTIAL_H264_ENCODER", "x264")] {
+        let failed: Option<Host> = try parse(daemon.Env.of([pair.clone()]))
+        assert failed.is_none()
+    }
+}
