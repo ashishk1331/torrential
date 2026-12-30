@@ -210,10 +210,18 @@ function startServer(webDir) {
       return;
     }
     let body = fs.readFileSync(file);
-    if (url.searchParams.get('app') === '1' && file.endsWith('index.html')) {
-      body = Buffer.from(body.toString()
-        .replace('<html lang="en" class="scheme-only-dark">', '<html lang="en" class="scheme-only-dark" data-torrential-app="starting">')
-        .replace('    <meta name="theme-color" content="#14120f" />', '    <meta name="theme-color" content="#14120f" />\n    <meta name="torrential-app" content="1" />'));
+    if (url.searchParams.has('app') && file.endsWith('index.html')) {
+      let html = body.toString();
+      if (url.searchParams.get('app') === '1') {
+        html = html
+          .replace('<html lang="en" class="scheme-only-dark">', '<html lang="en" class="scheme-only-dark" data-torrential-app="starting">')
+          .replace('    <meta name="theme-color" content="#14120f" />', '    <meta name="theme-color" content="#14120f" />\n    <meta name="torrential-app" content="1" />');
+      } else {
+        html = html
+          .replace(' data-torrential-app="starting"', '')
+          .replace('    <meta name="torrential-app" content="1" />\n', '');
+      }
+      body = Buffer.from(html);
     }
     res.writeHead(200, {
       'Content-Type': mimeOf(file),
@@ -501,7 +509,7 @@ async function appHeaderChecks(browser, baseUrl) {
     const context = await browser.createBrowserContext();
     const page = await context.newPage();
     await page.setViewport({ width: 412, height: 892, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
-    await page.goto(baseUrl + '/', { waitUntil: 'domcontentloaded' });
+    await page.goto(baseUrl + '/?app=0', { waitUntil: 'domcontentloaded' });
     await settle(page);
     const absent = await page.evaluate(() => !document.querySelector('#torrential-starting') && !document.querySelector('meta[name=torrential-app]'));
     if (!absent) fail('app-header-absent', 'the desktop page contains the Android starting circle');
