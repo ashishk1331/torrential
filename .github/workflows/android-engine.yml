@@ -1,46 +1,94 @@
-name: Android engine
+# Builds the engine as an Android arm64 executable, for packaging as `libtorrential.so` in the app's jniLibs.
+# A workflow_dispatch with `fallback` builds the static aarch64 musl engine instead, for when Blood or btorrent
+# cannot yet build for Android.
+name: android-engine
 
 on:
   push:
     branches: [main]
-    paths:
-      - "pkg/**"
-      - ".github/workflows/android-engine.yml"
   workflow_dispatch:
+    inputs:
+      fallback:
+        description: Build the static aarch64 musl engine instead of the Android target
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
-  android-arm64:
-    runs-on: ubuntu-latest
+  android:
+    if: ${{ !inputs.fallback }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/toolchain
-      - uses: android-actions/setup-android@v3
-      - name: Install the NDK
-        run: sdkmanager "ndk;27.2.12479018"
-      - name: Build cli.main for android-arm64
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.2.12479018
+
+      - name: Install Android NDK r27b
         run: |
-          blood build --target android-arm64 --opt z --strip-blame cli.main
-          bin=$(find build -type f \( -name torrential -o -name libtorrential.so \) | head -1)
-          test -n "$bin"
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/ndk.zip" https://dl.google.com/android/repository/android-ndk-r27b-linux.zip
+          unzip -q "$RUNNER_TEMP/ndk.zip" -d "$RUNNER_TEMP"
+          echo "ANDROID_NDK_HOME=$RUNNER_TEMP/android-ndk-r27b" >> "$GITHUB_ENV"
+
+      - name: Build the web app
+        run: |
+          work=$PWD/target/blood
+          mkdir -p "$work"
+          pkg/wasm/build.sh "$work/web"
+          pkg/assets/embed.sh "$work/web"
+
+      - name: Build the engine for android-arm64
+        run: |
+          work=$PWD/target/blood
+          export BLOOD_CPU=generic
+          export BLOOD_CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang"
+          blood build cli.main --target android-arm64 --opt z --strip-blame -o "$work/libtorrential.so"
+
+      - name: Check the Android binary
+        run: |
+          bin=$PWD/target/blood/libtorrential.so
+          file "$bin"
+          file "$bin" | grep -q 'ARM aarch64'
+          interp=$(readelf -lW "$bin" | sed -n 's/.*Requesting program interpreter: \(.*\)]/\1/p')
+          echo "interpreter: $interp"
+          [ "$interp" = "/system/bin/linker64" ] || { echo "::error::Android engine does not use /system/bin/linker64"; exit 1; }
+          bad=
+          for align in $(readelf -lW "$bin" | awk '$1 == "LOAD" { print $NF }'); do
+            value=$((align))
+            echo "LOAD alignment: $align ($value bytes)"
+            [ "$value" -ge 16384 ] || bad="$bad $align"
+          done
+          [ -z "$bad" ] || { echo "::error::LOAD segments below 16 KB alignment:$bad"; exit 1; }
+
+      - name: Package the engine
+        run: |
           mkdir -p dist
-          cp "$bin" dist/libtorrential.so
-          readelf -lW dist/libtorrential.so | tee dist/segments.txt
-          if readelf -lW dist/libtorrential.so | awk '/LOAD/ { if (strtonum($2) % 16384 != 0) exit 1 }'; then :; else
-            echo "segment alignment below 16 KB" >&2; exit 1
-          fi
-          if ! readelf -lW dist/libtorrential.so | grep -q '/system/bin/linker64'; then
-            echo "Android target does not use /system/bin/linker64" >&2; exit 1
-          fi
-          tar -czf dist/torrential-android-arm64.tar.gz -C dist libtorrential.so
-          sha256sum dist/torrential-android-arm64.tar.gz > dist/torrential-android-arm64.tar.gz.sha256
-      - uses: actions/upload-artifact@v4
+          stage=$(mktemp -d)
+          cp target/blood/libtorrential.so "$stage/"
+          cp LICENSE vendor/btorrent/THIRD-PARTY-NOTICES "$stage/"
+          tar -czf dist/torrential-android-arm64.tar.gz -C "$stage" libtorrential.so LICENSE THIRD-PARTY-NOTICES
+          rm -rf "$stage"
+          (cd dist && sha256sum torrential-android-arm64.tar.gz > torrential-android-arm64.tar.gz.sha256 && cat torrential-android-arm64.tar.gz.sha256)
+
+      - uses: actions/upload-artifact@v7
         with:
           name: torrential-android-arm64
+          path: dist/*
+          if-no-files-found: error
+
+  fallback:
+    if: ${{ inputs.fallback == true }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/toolchain
+      - run: pkg/release.sh aarch64-unknown-linux-musl
+      - uses: actions/upload-artifact@v7
+        with:
+          name: torrential-aarch64-unknown-linux-musl
           path: |
-            dist/torrential-android-arm64.tar.gz
-            dist/torrential-android-arm64.tar.gz.sha256
+            dist/torrential-aarch64-unknown-linux-musl.tar.gz
+            dist/torrential-aarch64-unknown-linux-musl.tar.gz.sha256
           if-no-files-found: error
