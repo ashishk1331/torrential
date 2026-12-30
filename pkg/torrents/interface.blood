@@ -2,7 +2,8 @@
 namespace torrents
 
 /// Whether the interface exists, is up, and has an address peers can reach it on.
-fn interface_up(name: str) -> bool needs { host.NetworkCalls } {
+fn interface_up(name: str) -> bool needs { host.NetworkCalls, std.sys.Fs } {
+    if host.app_interface_up(name) is .Some(up) { return up }
     // config.yaml may not name one on Windows.
     if std.os.target() is .Windows { false } else {
         let list: Option<std.ffi.Ptr<u8>> = .None

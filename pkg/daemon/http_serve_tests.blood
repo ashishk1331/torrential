@@ -45,7 +45,7 @@ fn context(root: str, hub: std.sync.Shared<Hub>, exposure: Exposure, setting: Se
     let machine = Detector.detected(core.Machine { os: .Linux, display: setting.display, arch: .Some(.X86_64), language: .None }, "$root/downloads")
     (Ctx {
         hub: hub.share(), machine: std.sync.Shared.new(machine), version: "0.1.0", preferred: .Given(setting.preferences.clone()), http_port: port, assets: app(),
-        media: daemon.media.State.new(), web: daemon.web.State.new(),
+        media: daemon.media.State.new(), app_secret: setting.app_secret.clone(), web: daemon.web.State.new(),
         ffmpeg: daemon.ffmpeg.fetch.Ffmpeg.new(.Given(setting.tools.clone()), daemon.ffmpeg.fetch.root(root), setting.fetch.clone(), fetch.Proxies.none()), titles,
         news: daemon.switch.Board.new(), devices, strangers: daemon.http.Strangers.new(), casts, indexers: daemon.indexers.Indexers.new(paths.clone(), env_in(root)),
         tmdb: daemon.tmdb.Tmdb.new(paths, env_in(root)), over: std.sync.Atomic.new<bool>(false),
@@ -260,6 +260,62 @@ test "the app answers for its pages and not for missing scripts" {
         expect(status_of(ctx, "GET", "/assets/index-gone.js", [], "") == 404 && status_of(ctx, "GET", "/assets/x.js", [], "") == 404)
         expect(status_of(ctx, "POST", "/", [TYPED], "{}") == 405)
     })? })? } }
+}
+
+test "the app secret guards loopback requests and forwarded headers cannot skip it" {
+    provide { std.sys.Host, std.os.Libc, host.NetworkCalls, assets.Carried, host.Disk, std.tasks.Tasks = std.tasks.PoolTasks, Torrents.Fake, Nowhere, NoWeb, daemon.fake.Films(true), NoSubtitles, NoSearch } {
+        provide { Disk.Fake(plenty()) } { rigged(0, { root, swarm => serve(root, Setting { app_secret: .Some("ab".repeat(32)) }, swarm, Exposure { public_address: PublicAddress.parse("https://tv.example.com") }, { _r, ctx =>
+        let secret = "ab".repeat(32)
+        let no_cookie = asks(ctx, "GET", "/", [], "")
+        expect(no_cookie.status == 401 && no_cookie.body.is_empty())
+        let wrong = asks(ctx, "GET", "/", ["Cookie: torrential_app=0000000000000000000000000000000000000000000000000000000000000000"], "")
+        expect(wrong.status == 401 && wrong.body.is_empty())
+        expect(asks(ctx, "GET", "/", ["Cookie: torrential_app=$secret"], "").status == 200)
+        let path = "${daemon.wire.PATH}?version=0.1.0&wire=${core.WIRE_VERSION}"
+        let body = "{\"op\":\"hello\"}"
+        expect(asks(ctx, "POST", path, [TYPED, "Authorization: Bearer ${ctx.devices.local_token()}"], body).status == 401)
+        expect(asks(ctx, "POST", path, [TYPED, "Authorization: Bearer ${ctx.devices.local_token()}", "Cookie: torrential_app=$secret"], body).status == 200)
+        expect(asks(ctx, "GET", "/", ["X-Forwarded-For: 198.51.100.4"], "").status == 401)
+        expect(asks(ctx, "GET", "/", ["X-Forwarded-For: 198.51.100.4", "Cookie: torrential_app=$secret"], "").status == 200)
+        expect(asks(ctx, "GET", "/", ["Host: tv.example.com", "X-Forwarded-For: 198.51.100.4"], "").status != 200)
+    })? })? } }
+}
+
+fn await_hold(swarm: daemon.fake.Swarm, held: bool) needs { std.sys.Clock } {
+    let until = std.sys.Clock.now() + 5 * SECOND
+    while swarm.session_held() != held {
+        if std.sys.Clock.now() > until { assert(false) }
+        nap(50)
+    }
+}
+
+test "the app network file holds and resumes the torrent session" {
+    provide { std.sys.Host, std.os.Libc, host.NetworkCalls, assets.Carried, host.Disk, std.tasks.Tasks = std.tasks.PoolTasks, Torrents.Fake, Nowhere, NoWeb, daemon.fake.Films(true), NoSubtitles, NoSearch } {
+        provide { Disk.Fake(plenty()) } { rigged(0, { root, swarm => serve(root, Setting {}, swarm, Exposure {}, { r, ctx =>
+        let path = "${r.root}/network.json"
+        std.sys.Fs.write(path, std.bytes.of_str("{\"dns\":[],\"interfaces\":[{\"name\":\"wlan0\",\"ip\":\"192.168.1.23\"}],\"hold\":false}")) ?? ()
+        let env = env_in(r.root).with("TORRENTIAL_NETWORK_FILE", path)
+        scope {
+            let watching = fork { daemon.app_host.watch_network(env, ctx.hub) }
+            defer watching.cancel()
+            await_hold(swarm, false)
+            std.sys.Fs.write(path, std.bytes.of_str("{\"dns\":[],\"interfaces\":[],\"hold\":true}")) ?? ()
+            await_hold(swarm, true)
+            std.sys.Fs.write(path, std.bytes.of_str("{\"dns\":[],\"interfaces\":[],\"hold\":false}")) ?? ()
+            await_hold(swarm, false)
+        }
+    })? })? } }
+}
+
+test "the app network file decides whether an interface is up" {
+    provide { std.sys.Host } {
+        let path = "/tmp/torrential-interface-test.json"
+        std.sys.Fs.write(path, std.bytes.of_str("{\"dns\":[],\"interfaces\":[{\"name\":\"wlan0\",\"ip\":\"192.168.1.23\"}],\"hold\":false}")) ?? ()
+        assert(host.app_interface_in(path, "wlan0") && !host.app_interface_in(path, "rmnet0"))
+        std.sys.Fs.write(path, std.bytes.of_str("{\"dns\":[],\"interfaces\":[],\"hold\":true}")) ?? ()
+        assert(!host.app_interface_in(path, "wlan0"))
+        try { std.sys.Fs.remove(path)? } catch { std.sys.IoError { .. } => () }
+    }
 }
 
 test "one player connection gets whole files, ranges and refusals" {

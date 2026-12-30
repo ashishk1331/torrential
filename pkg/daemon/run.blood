@@ -40,6 +40,8 @@ fn fail_start(paths: Option<Paths>, error: core.Error) -> u8 needs { std.sys.Clo
 }
 
 fn serve_home(env: Env, paths: Paths, service: bool, http_port: Option<u16>, server: bool) -> u8 needs { Running } fails { Startup } {
+    // The app secret is needed in memory, not by the programs the engine starts.
+    if env.get("TORRENTIAL_APP_SECRET").is_some() { host.unset_environment("TORRENTIAL_APP_SECRET") }
     let settings = try { load(env, paths, server)? } catch { e => fail Startup.Failed(e) }
     // Before any task starts, or the signal would end the process instead, and before the lock tells anyone whom to ask to stop.
     let signals = match move (try daemon.process.watch()) { .Ok(w) => move w, .Err(e) => fail Startup.Failed(core.Error.internal("cannot watch for signals: ${daemon.files.why(e)}")) }
@@ -212,12 +214,6 @@ fn owner_config(env: Env, paths: Paths, settings: daemon.config.Config, download
 
 /// Where the files of a download in a folder the person chose go when they delete them. A test engine never uses the person's
 /// Trash: `TRASH` names its own, or it keeps one beside its state.
-fn app_secret_of(env: Env) -> Option<str> {
-    let value = env.get("TORRENTIAL_APP_SECRET") ?? return .None
-    if value.len() != 64 || std.text.skip_bytes(value, 0, { b => std.text.is_ascii_hexdigit(b) }) != 64 { return .Some("") }
-    .Some(value)
-}
-
 fn trash_of(env: Env, paths: Paths) -> Trash {
     if env.get("TORRENTIAL_DELETE") == Option.Some("permanent") { return .Permanent }
     if env.is_test() { return .At(env.hook(daemon.hooks.TRASH) ?? daemon.files.join(paths.state, "trash")) }
@@ -399,6 +395,8 @@ fn parts(plan: Plan, signals: std.sys.SignalWatcher, ctx: Ctx, conns: Connection
         let web = fork { serve_first(ctx, doors) }
         let naming = fork { ctx.devices.learn_names() }
         defer naming.cancel()
+        let holding = fork { daemon.app_host.watch_network(plan.env.clone(), ctx.hub) }
+        defer holding.cancel()
         let minding = fork { mind(ctx, plan.env, told, listening) }
         defer minding.cancel()
         let updating = fork {

@@ -6,6 +6,7 @@ namespace host
 pub shareable extern service NetworkCalls {
     @target(os = "linux", os = "macos") fn gethostname(@ptr mut out: [u8], len: u64) -> i32 fails { std.os.Errno } = "gethostname";
     @target(os = "linux", os = "macos") fn getifaddrs(mut list: Option<std.ffi.Ptr<u8>>) -> i32 fails { std.os.Errno } = "getifaddrs";
+    @target(os = "linux", os = "macos") fn getenv(@ptr name: [u8]) -> std.ffi.Ptr<u8> = "getenv";
     @target(os = "linux", os = "macos") fn freeifaddrs(list: std.ffi.Ptr<u8>) = "freeifaddrs";
     /// The system's list is at addresses it chose, which only copying out of them reads.
     fn memcpy(@ptr mut out: [u8], from: u64, len: u64) -> u64 = "memcpy";
@@ -37,6 +38,71 @@ pub fn Interface.named(i: Interface, prefix: str) -> bool {
     if prefix.len() > 16 { return false }
     for n in 0..prefix.len() { if i.name[n] != std.text.byte(prefix, n) { return false } }
     true
+}
+
+@derive(Eq, Show, core.Wire)
+pub struct AppInterface { pub name: str, pub ip: str }
+
+@derive(Eq, Show, core.Wire)
+pub struct AppNetwork {
+    pub dns: Vec<str> = []
+    pub interfaces: Vec<AppInterface> = []
+    pub hold: bool = true,
+}
+
+fn app_network_path() -> Option<str> needs { NetworkCalls } {
+    let name: Vec<u8> = std.bytes.of_str("TORRENTIAL_NETWORK_FILE")
+    name.push(0)
+    let at = NetworkCalls.getenv(name).raw()
+    if at == 0 { return .None }
+    let out: Vec<u8> = []
+    let i: u64 = 0
+    while i < 4096 {
+        let b: [u8; 1] = [0; 1]
+        let _ = NetworkCalls.memcpy(mut b, at + i, 1)
+        if b[0] == 0 { break }
+        out.push(b[0])
+        i += 1
+    }
+    let text = std.text.from_utf8_lossy(out)
+    if core.text.trim(text).is_empty() { .None } else { .Some(text) }
+}
+
+fn read_app_network(path: str) -> Option<AppNetwork> needs { std.sys.Fs } {
+    let text = try { std.sys.Fs.read_text(path)? } catch { _ => return .None }
+    let read: Result<AppNetwork, std.json.Bad> = try { core.json.decode<AppNetwork>(text)? }
+    match read { .Ok(network) => .Some(network), .Err(_) => .None }
+}
+
+fn app_network() -> Option<AppNetwork> needs { NetworkCalls, std.sys.Fs } {
+    let path = app_network_path() ?? return .None
+    read_app_network(path)
+}
+
+fn app_interfaces(network: AppNetwork) -> Vec<Interface> {
+    let out: Vec<Interface> = []
+    for provided in network.interfaces {
+        if provided.name.len() == 0 || provided.name.len() > 15 { continue }
+        let ip = match (try std.sys.Ipv4Addr.parse(provided.ip)) { .Ok(ip) => ip, .Err(_) => continue }
+        let name: [u8; 16] = [0; 16]
+        for i in 0..provided.name.len() { name[i] = std.text.byte(provided.name, i) }
+        out.push(Interface { name, ip })
+    }
+    out
+}
+
+/// Whether the app's network file says interface `name` is up. None when the app did not provide a network file.
+/// Whether the network file at `path` says interface `name` is up.
+pub fn app_interface_in(path: str, name: str) -> bool needs { std.sys.Fs } {
+    match read_app_network(path) {
+        .Some(network) => network.interfaces.any({ i => i.name == name }),
+        .None => false,
+    }
+}
+
+pub fn app_interface_up(name: str) -> Option<bool> needs { NetworkCalls, std.sys.Fs } {
+    let path = match app_network_path() { .Some(path) => path, .None => return .None }
+    .Some(app_interface_in(path, name))
 }
 
 /// The IPv4 addresses of the interfaces that are up, in the system's order, and none when it does not say.

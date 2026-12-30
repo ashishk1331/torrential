@@ -76,6 +76,8 @@ pub enum Order {
     /// How much of each of `runs` equal runs of this byte range of a file is verified and on disk, in order. Unlike
     /// `WantRange`, this asks peers for nothing.
     Written { id: core.TorrentId, file: u32, offset: u64, length: u64, runs: u32 },
+    /// Holds or lets go every torrent in the session, without changing which downloads the person paused.
+    Hold(bool),
 }
 
 /// The download a failure of the order stops.

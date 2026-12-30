@@ -694,6 +694,7 @@ fn Keeper.act(mut k: Keeper, order: daemon.Order, waited: bool = true) -> daemon
             let counts = try { k.session.written_pieces(t, index, offset, length, runs)? } catch { e => fail k.outside(id, t, index, offset, length, e).error() }
             return .Runs([core.Slice.of(c.verified, c.selected) for c in counts])
         },
+        .Hold(on) => if on { k.session.pause_session() } else { k.session.resume_session() },
     }
     .Done
 }

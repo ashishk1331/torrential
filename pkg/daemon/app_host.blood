@@ -6,9 +6,16 @@ pub enum DeleteMode { Trash, Permanent }
 @derive(Eq, Show)
 pub enum EncoderChoice { Auto, MediaCodec }
 
+@derive(Eq, Show, core.Wire)
+pub struct NetworkInterface {
+    pub name: str
+    pub ip: str
+}
+
+@derive(Eq, Show, core.Wire)
 pub struct NetworkFile {
     pub dns: Vec<str> = []
-    pub interfaces: Vec<str> = []
+    pub interfaces: Vec<NetworkInterface> = []
     pub hold: bool = true,
 }
 
@@ -42,6 +49,58 @@ pub fn parse(env: daemon.Env) -> Host fails { core.Error } {
     out
 }
 
+/// Reads the app's network file, or None when it is missing, unreadable or not what the app writes.
+pub fn read_network(path: str) -> Option<NetworkFile> needs { std.sys.Fs } {
+    let text = try { std.sys.Fs.read_text(path)? } catch { _ => return .None }
+    let read: Result<NetworkFile, std.json.Bad> = try { core.json.decode<NetworkFile>(text)? }
+    match read { .Ok(network) => if valid_network(network) { .Some(network) } else { .None }, .Err(_) => .None }
+}
+
+fn valid_network(network: NetworkFile) -> bool {
+    for server in network.dns {
+        let read: Option<std.sys.IpAddr> = try { .Some(std.sys.IpAddr.parse(server)?) } catch { _ => .None }
+        if read.is_none() { return false }
+    }
+    for interface in network.interfaces {
+        if interface.name.is_empty() || interface.name.len() > 15 { return false }
+        let read: Option<std.sys.Ipv4Addr> = try { .Some(std.sys.Ipv4Addr.parse(interface.ip)?) } catch { _ => .None }
+        if read.is_none() { return false }
+    }
+    true
+}
+
+/// Watches the app's network file and holds or resumes the torrent session. Before the first good read, hold is on.
+pub fn watch_network(env: daemon.Env, hub: std.sync.Shared<daemon.Hub>) needs { std.sys.Fs, std.sys.Clock, std.tasks.Tasks } {
+    let host = match (try parse(env)) { .Ok(host) => host, .Err(_) => return }
+    let path = match host.network_file { .Some(path) => path, .None => return }
+    let held = true
+    hub.with { h => h.order(.Hold(true)) }
+    while !std.tasks.scope_cancelled() {
+        match read_network(path) {
+            .Some(network) => if network.hold != held {
+                held = network.hold
+                hub.with { h => h.order(.Hold(held)) }
+            },
+            .None => {}
+        }
+        std.sys.Clock.sleep(std.time.millis(250))
+    }
+}
+
+test "the network file reads the app's JSON and rejects bad addresses" {
+    provide { std.sys.Host } {
+    let path = "/tmp/torrential-network-test.json"
+    std.sys.Fs.write(path, std.bytes.of_str("{\"dns\":[\"1.1.1.1\"],\"interfaces\":[{\"name\":\"wlan0\",\"ip\":\"192.168.1.23\"}],\"hold\":false}")) ?? ()
+    match read_network(path) {
+        .Some(net) => assert(net.hold == false && net.interfaces.len() == 1 && net.interfaces[0].name == "wlan0"),
+        .None => assert(false),
+    }
+    std.sys.Fs.write(path, std.bytes.of_str("{\"dns\":[],\"interfaces\":[{\"name\":\"wlan0\",\"ip\":\"not-an-ip\"}],\"hold\":true}")) ?? ()
+    assert(read_network(path).is_none())
+    try { std.sys.Fs.remove(path)? } catch { std.sys.IoError { .. } => () }
+    }
+}
+
 test "an unset Android environment keeps every setting at its default" {
     assert parse(daemon.Env.of([]))?.app_secret.is_none()
     assert parse(daemon.Env.of([("TORRENTIAL_DELETE", "permanent")]))?.delete_mode == DeleteMode.Permanent
@@ -49,7 +108,7 @@ test "an unset Android environment keeps every setting at its default" {
 }
 
 test "an invalid Android variable stops the engine" {
-    for pair in [("TORRENTIAL_APP_SECRET", "short"), ("TORRENTIAL_DELETE", "trash"), ("TORRENTIAL_H264_ENCODER", "x264")] {
+    for pair in [("TORRENTIAL_APP_SECRET", "short"), ("TORRENTIAL_DELETE", "trash"), ("TORRENTIAL_H264_ENCODER", "x264"), ("TORRENTIAL_NETWORK_FILE", "  ")] {
         let failed: Option<Host> = try parse(daemon.Env.of([pair.clone()]))
         assert failed.is_none()
     }

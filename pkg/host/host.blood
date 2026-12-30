@@ -4,6 +4,7 @@ namespace host
 /// A root provides it to whatever reads the disk.
 pub shareable extern service Calls {
     @target(os = "linux", os = "macos") fn geteuid() -> u32 = "geteuid";
+    @target(os = "linux", os = "macos") fn unsetenv(@ptr name: [u8]) -> i32 = "unsetenv";
     @target(os = "linux", os = "macos") fn chmod(@ptr path: [u8], mode: u32) -> i32 fails { std.os.Errno } = "chmod";
     @target(os = "macos") fn removexattr(@ptr path: [u8], @ptr name: [u8], options: i32) -> i32 fails { std.os.Errno } = "removexattr";
     @target(os = "linux", os = "macos") fn statfs(@ptr path: [u8], @ptr mut out: [u8]) -> i32 fails { std.os.Errno } = "statfs";
@@ -44,6 +45,13 @@ fn terminated(path: [u8]) -> Vec<u8> fails { std.sys.IoError } {
 
 /// This user's number, which only Linux and macOS give one.
 pub fn uid() -> u32 needs { Calls } { if std.os.target() is .Windows { 0 } else { Calls.geteuid() } }
+
+/// Removes `name` from this process's environment, so children do not inherit it. Windows is not where the app sets it.
+pub fn unset_environment(name: str) needs { Calls } {
+    if std.os.target() is .Windows { return }
+    let bytes = try { terminated(name)? } catch { std.sys.IoError { .. } => return }
+    let _ = Calls.unsetenv(bytes)
+}
 
 /// Sets the permission bits of the file or folder at `path`. Windows has none.
 pub fn set_mode(path: str, mode: u32) needs { Calls } fails { std.sys.IoError } {

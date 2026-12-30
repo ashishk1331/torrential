@@ -21,6 +21,8 @@ struct SwarmState {
     gone: std.BTreeMap<core.TorrentId, Vec<u64>> = std.BTreeMap.new()
     /// The network interface torrents are bound to, and whether it is up, until the engine says so.
     interface: Option<(str, bool)> = .None
+    /// Whether the session is held by the app's network rule.
+    hold: bool = false
     /// The kind of event to keep back, and those kept.
     holding: Option<Kind> = .None
     /// The only torrent whose events are kept back, if not every one's.
@@ -74,6 +76,9 @@ pub fn Swarm.set_rate(s: Swarm, rate: u64) { s.state.with { mut x => x.rate = ra
 
 /// Takes the network interface torrents are bound to down, or brings it back.
 pub fn Swarm.interface(s: Swarm, name: str, up: bool) { s.state.with { mut x => x.interface = .Some((name.clone(), up)) } }
+
+/// Whether the app's network hold has paused the session.
+pub fn Swarm.session_held(s: Swarm) -> bool { s.state.with { mut x => x.hold } }
 
 pub fn Swarm.damage(s: Swarm, id: core.TorrentId, pieces: u32) { s.state.with { mut x => x.damaged.insert(id, pieces) } }
 
@@ -301,6 +306,7 @@ fn Engine.act(mut e: Engine, order: daemon.Order, swarm: Swarm) -> daemon.Said f
             return .Have(e.torrents[e.at(id)?].has(swarm, file, offset, length)?)
         },
         .Written { id, file, offset, length, runs } => return .Runs(e.torrents[e.at(id)?].runs(swarm, file, offset, length, runs)?),
+        .Hold(on) => swarm.state.with { mut x => x.hold = on },
     }
     .Done
 }
@@ -331,6 +337,7 @@ fn Engine.poll(mut e: Engine, swarm: Swarm, now: u64) {
     let stats_due = now - e.last_stats >= STATS_EVERY
     if stats_due { e.last_stats = now }
     let rate: u64 = swarm.state.with { mut x => x.rate }
+    let held = swarm.state.with { mut x => x.hold }
     let said: Option<(str, bool)> = swarm.state.with { mut x => std.mem.replace<Option<(str, bool)>>(mut x.interface, .None) }
     if said is .Some(i) { e.events.push(.Interface { name: i.0.clone(), up: i.1 }) }
     for i in 0..e.torrents.len() {
@@ -345,7 +352,7 @@ fn Engine.poll(mut e: Engine, swarm: Swarm, now: u64) {
             continue
         }
         let size = match e.torrents[i].wanted_size() { .Some(size) => size, .None => continue }
-        if e.torrents[i].paused || e.torrents[i].finished { continue }
+        if held || e.torrents[i].paused || e.torrents[i].finished { continue }
         if !e.torrents[i].downloading {
             e.torrents[i].downloading = true
             e.events.push(.Activity { id, activity: .Downloading })
