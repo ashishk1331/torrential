@@ -332,12 +332,13 @@ fn engine_on(plan: Plan, signals: std.sys.SignalWatcher, conns: Connections, hub
     }
     let titles = daemon.titles.Titles.new(Shelf.on(conns.open(), conns.db), timing_of(plan.env))
     errdefer titles.close()
+    let host = daemon.app_host.parse(plan.env)?
     let casts = daemon.cast.Casts.new(plan.find, port)?
     let installs = daemon.ffmpeg.fetch.Fetch.from_env(plan.env, plan.settings.fetch_ffmpeg)
     let tmdb = daemon.tmdb.Tmdb.new(plan.paths.clone(), plan.env.clone())
     let ctx = Ctx {
         hub: hub.share(), machine: std.sync.Shared.new(Detector.new(plan.config.default_dir)), version: plan.env.version(), preferred: .File(plan.paths.clone()), http_port: port,
-        assets: daemon.web.carried(), media: daemon.media.State.new(), h264_encoder: daemon.media.ffmpeg.Encoder.of_host(plan.env), web: daemon.web.State.new(), titles,
+        assets: daemon.web.carried(), media: daemon.media.State.new(), h264_encoder: daemon.media.ffmpeg.Encoder.of_host(plan.env), app_secret: host.app_secret, web: daemon.web.State.new(), titles,
         ffmpeg: daemon.ffmpeg.fetch.Ffmpeg.new(.Look(plan.env.clone()), daemon.ffmpeg.fetch.root(plan.paths.state), installs, plan.proxies.clone()),
         news: daemon.switch.Board.new(), devices, strangers: daemon.http.Strangers.new(), casts,
         indexers: daemon.indexers.Indexers.new(plan.paths, plan.env), tmdb, over: std.sync.Atomic.new<bool>(false),

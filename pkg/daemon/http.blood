@@ -294,7 +294,11 @@ fn ask(peer: Peer, request: Request, port: u16, devices: daemon.devices.Devices,
 /// Compares two secrets without stopping at the first byte that differs.
 fn same_secret(a: str, b: str) -> bool {
     if a.len() != b.len() { return false }
-    a == b
+    let left: Vec<u8> = std.bytes.of_str(a)
+    let right: Vec<u8> = std.bytes.of_str(b)
+    let diff: u8 = 0
+    for i in 0..left.len() { diff |= left[i] ^ right[i] }
+    diff == 0
 }
 
 /// What a request says about where it comes from, lowercased.

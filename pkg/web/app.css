@@ -225,3 +225,8 @@
     0 1px 4px rgb(0 0 0 / 0.8),
     0 0 12px rgb(0 0 0 / 0.5);
 }
+
+
+/* The Android app shows this while its engine starts, then hides it without moving the header. */
+#torrential-starting { visibility: hidden; }
+html[data-torrential-app="starting"] #torrential-starting { visibility: visible; }
