@@ -128,7 +128,7 @@
         textarea:focus
       )
       nav[aria-label="Main"] {
-      display: none;
+      display: none !important;
     }
   }
 
