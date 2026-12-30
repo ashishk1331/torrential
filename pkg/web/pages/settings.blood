@@ -138,7 +138,7 @@ fn settings_view(a: App) -> web.dom.Node needs { Page } {
         account.push(div("flex flex-col gap-2", [
             el("label", "text-sm font-medium text-soft", [set("for", "tmdb-key")], [txt("TMDB API read access token")]),
             div("flex flex-col gap-2 sm:flex-row", [
-                el("input", "h-11 min-w-0 flex-1 rounded-xl bg-paper px-3 text-base text-ink inset-ring inset-ring-white/10 placeholder:text-pencil focus:outline-2 focus:-outline-offset-1 focus:outline-action/70", [
+                el("input", "h-11 min-w-0 shrink-0 sm:flex-1 rounded-xl bg-paper px-3 text-base text-ink inset-ring inset-ring-white/10 placeholder:text-pencil focus:outline-2 focus:-outline-offset-1 focus:outline-action/70", [
                     set("id", "tmdb-key"), set("type", "password"), set("autocomplete", "off"), set("spellcheck", "false"),
                     set("placeholder", "Paste your API read access token"),
                     holds(a.settings.key), on("input", .Settings(.Typed)),
