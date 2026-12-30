@@ -7,6 +7,9 @@
 /* Styles for a TV driven by a remote, which `start` marks on the root element. */
 @custom-variant tv (&:where([data-tv], [data-tv] *));
 
+/* A phone held sideways. The width keeps out a portrait phone whose keyboard is open. */
+@custom-variant short (@media (orientation: landscape) and (max-height: 30rem) and (min-width: 36rem) and (pointer: coarse));
+
 @font-face {
   font-family: "InterVariable";
   font-style: normal;
@@ -102,6 +105,31 @@
     --edge-right: max(--spacing(3), 2vw, env(safe-area-inset-right));
     --edge-top: max(--spacing(3), 1.5vh, env(safe-area-inset-top));
     --edge-bottom: max(--spacing(3), 1.5vh, env(safe-area-inset-bottom));
+    /* The height of the portrait phone's bottom navigation, without its safe-area padding. */
+    --bottom-nav: 4.5rem;
+  }
+
+  /* A portrait phone keeps the main navigation under the thumb, and leaves room for it under every page. */
+  @media (width < 40rem) {
+    html:not([data-tv]) body {
+      padding-bottom: calc(var(--bottom-nav) + env(safe-area-inset-bottom));
+    }
+
+    /* The keyboard takes the bottom of the screen, so the bar gets out of its way. Radios and sliders never open one. */
+    html:has(
+        input[type="search"]:focus,
+        input[type="text"]:focus,
+        input[type="password"]:focus,
+        input[type="email"]:focus,
+        input[type="url"]:focus,
+        input[type="number"]:focus,
+        input[type="tel"]:focus,
+        input:not([type]):focus,
+        textarea:focus
+      )
+      nav[aria-label="Main"] {
+      display: none;
+    }
   }
 
   ::selection {
@@ -117,6 +145,19 @@
   @variant sm {
     padding-left: max(--spacing(6), env(safe-area-inset-left));
     padding-right: max(--spacing(6), env(safe-area-inset-right));
+  }
+}
+
+/* A page's top gap: the space above its main column. */
+@utility page-top {
+  padding-top: min(8vh, --spacing(16));
+
+  @media (width < 40rem) {
+    padding-top: --spacing(4);
+  }
+
+  @media (orientation: landscape) and (max-height: 30rem) and (min-width: 36rem) and (pointer: coarse) {
+    padding-top: --spacing(2);
   }
 }
 

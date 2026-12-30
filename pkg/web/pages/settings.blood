@@ -183,6 +183,6 @@ fn settings_view(a: App) -> web.dom.Node needs { Page } {
     if a.settings.problem is .Some(error) { kids.push(complaint(error, "max-w-[60ch] text-base text-pretty text-error sm:text-sm").keyed("problem")) }
     div("mx-auto flex min-h-dvh max-w-4xl flex-col px-4 pb-16 sm:px-6", [
         header(a, .Settings),
-        box("main", "flex flex-col gap-6 pt-[min(8vh,--spacing(16))]", kids),
+        box("main", "flex flex-col gap-6 page-top", kids),
     ])
 }

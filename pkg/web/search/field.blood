@@ -136,7 +136,7 @@ pub fn search_field(a: App, label: [u8], placeholder: [u8], busy: bool, move sta
             ]),
             div("col-start-3 row-start-1 flex items-center pr-2", [
                 if text.is_empty() {
-                    say("kbd", "pointer-events-none mr-1.5 rounded-md px-1.5 py-0.5 font-sans text-xs font-medium text-pencil inset-ring inset-ring-white/10 max-sm:hidden tv:hidden", "/")
+                    say("kbd", "pointer-events-none mr-1.5 rounded-md px-1.5 py-0.5 font-sans text-xs font-medium text-pencil inset-ring inset-ring-white/10 max-sm:hidden tv:hidden pointer-coarse:hidden", "/")
                 } else {
                     press("relative hit-area flex size-8 items-center justify-center rounded-lg hover:bg-white/10", .Field(.Clear), [set("aria-label", "Clear the search")], [svg(web.icon.X_MARK_16, "size-4 fill-soft")])
                 },
