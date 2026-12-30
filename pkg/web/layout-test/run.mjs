@@ -209,7 +209,12 @@ function startServer(webDir) {
       res.end('Not found');
       return;
     }
-    const body = fs.readFileSync(file);
+    let body = fs.readFileSync(file);
+    if (url.searchParams.get('app') === '1' && file.endsWith('index.html')) {
+      body = Buffer.from(body.toString()
+        .replace('<html lang="en" class="scheme-only-dark">', '<html lang="en" class="scheme-only-dark" data-torrential-app="starting">')
+        .replace('    <meta name="theme-color" content="#14120f" />', '    <meta name="theme-color" content="#14120f" />\n    <meta name="torrential-app" content="1" />'));
+    }
     res.writeHead(200, {
       'Content-Type': mimeOf(file),
       'Content-Length': body.length,
@@ -471,6 +476,40 @@ async function bottomNavKeyboardChecks(browser, baseUrl) {
   }
 }
 
+async function appHeaderChecks(browser, baseUrl) {
+  {
+    const context = await browser.createBrowserContext();
+    const page = await context.newPage();
+    await page.setViewport({ width: 412, height: 892, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+    await page.goto(`${baseUrl}/?app=1`, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => !!document.querySelector('#torrential-starting'), { timeout: 15000 });
+    await settle(page);
+    const state = await page.evaluate(() => ({
+      meta: !!document.querySelector('meta[name=torrential-app]'),
+      visible: getComputedStyle(document.querySelector('#torrential-starting')).visibility,
+    }));
+    if (!state.meta || state.visible !== 'visible') fail('app-header', 'the app starting circle is not visible while starting', JSON.stringify(state));
+    else console.log('ok   app-header');
+    await page.evaluate(() => { document.documentElement.dataset.torrentialApp = 'ready'; });
+    await settle(page);
+    const hidden = await page.evaluate(() => getComputedStyle(document.querySelector('#torrential-starting')).visibility);
+    if (hidden !== 'hidden') fail('app-header-ready', 'the starting circle stayed visible once ready');
+    else console.log('ok   app-header-ready');
+    await context.close();
+  }
+  {
+    const context = await browser.createBrowserContext();
+    const page = await context.newPage();
+    await page.setViewport({ width: 412, height: 892, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+    await page.goto(baseUrl + '/', { waitUntil: 'domcontentloaded' });
+    await settle(page);
+    const absent = await page.evaluate(() => !document.querySelector('#torrential-starting') && !document.querySelector('meta[name=torrential-app]'));
+    if (!absent) fail('app-header-absent', 'the desktop page contains the Android starting circle');
+    else console.log('ok   app-header-absent');
+    await context.close();
+  }
+}
+
 async function rotationChecks(browser, baseUrl) {
   const phone = { touch: true, tv: false };
   const home = PAGES.find((p) => p.name === 'home');
@@ -586,6 +625,7 @@ async function main() {
 
   await bottomNavKeyboardChecks(browser, server.url);
   await rotationChecks(browser, server.url);
+  await appHeaderChecks(browser, server.url);
 
   if (recordBaseline) {
     fs.writeFileSync(baselineFile, JSON.stringify(baseline, null, 1));
