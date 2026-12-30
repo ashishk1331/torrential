@@ -175,7 +175,7 @@ fn devices_view(a: App) -> web.dom.Node needs { Page } {
     kids.push(paired.keyed("paired"))
     div("mx-auto flex min-h-dvh max-w-4xl flex-col px-4 pb-16 sm:px-6", [
         header(a, .Devices),
-        box("main", "flex flex-col gap-6 pt-[min(8vh,--spacing(16))]", kids),
+        box("main", "flex flex-col gap-6 page-top", kids),
     ])
 }
 

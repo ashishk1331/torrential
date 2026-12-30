@@ -417,7 +417,7 @@ fn home_view(a: App, query: str) -> web.dom.Node needs { Page } {
     let words = web.text.trim(query)
     div("mx-auto flex min-h-dvh max-w-4xl flex-col px-page pb-16", [
         header(a, .Search),
-        box("main", "flex flex-col gap-3 pt-[min(8vh,--spacing(16))]", [
+        box("main", "flex flex-col gap-3 page-top", [
             search_field(a, "Search films and shows", "Search for a film or a show", a.home.titles is .Searching { .. }, titles_status(a.home.titles), none()),
             if words.is_empty() { div("flex flex-col gap-10", [shelf_view(a).keyed("shelf"), tmdb_view(a).keyed("tmdb")]) } else { titles_view(a, words) },
         ]),

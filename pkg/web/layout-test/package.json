@@ -1,0 +1,11 @@
+{
+  "name": "torrential-web-layout-test",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node run.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "25.19.0"
+  }
+}

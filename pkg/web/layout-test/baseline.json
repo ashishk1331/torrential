@@ -1,0 +1,644 @@
+{
+ "desktop-1440 home": {
+  "width": 1440,
+  "anchors": {
+   "header": [
+    296,
+    0,
+    848,
+    64
+   ],
+   "nav": [
+    818,
+    16,
+    336,
+    32
+   ],
+   "main": [
+    296,
+    64,
+    848,
+    1833
+   ],
+   "search": [
+    296,
+    140,
+    848,
+    48
+   ],
+   "heading": null,
+   "season": null,
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "desktop-1440 home-search": {
+  "width": 1440,
+  "anchors": {
+   "header": [
+    296,
+    0,
+    848,
+    64
+   ],
+   "nav": [
+    818,
+    16,
+    336,
+    32
+   ],
+   "main": [
+    296,
+    64,
+    848,
+    906
+   ],
+   "search": [
+    296,
+    140,
+    848,
+    48
+   ],
+   "heading": null,
+   "season": null,
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "desktop-1440 title-film": {
+  "width": 1440,
+  "anchors": {
+   "header": [
+    296,
+    0,
+    848,
+    64
+   ],
+   "nav": [
+    818,
+    16,
+    336,
+    32
+   ],
+   "main": [
+    296,
+    64,
+    848,
+    788
+   ],
+   "search": null,
+   "heading": [
+    296,
+    272,
+    576,
+    128
+   ],
+   "season": null,
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "desktop-1440 title-series": {
+  "width": 1440,
+  "anchors": {
+   "header": [
+    296,
+    0,
+    848,
+    64
+   ],
+   "nav": [
+    818,
+    16,
+    336,
+    32
+   ],
+   "main": [
+    296,
+    64,
+    848,
+    1709
+   ],
+   "search": null,
+   "heading": [
+    296,
+    272,
+    576,
+    128
+   ],
+   "season": [
+    1040,
+    900,
+    104,
+    32
+   ],
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "desktop-1440 torrents": {
+  "width": 1440,
+  "anchors": {
+   "header": [
+    296,
+    0,
+    848,
+    64
+   ],
+   "nav": [
+    818,
+    16,
+    336,
+    32
+   ],
+   "main": [
+    296,
+    64,
+    848,
+    1007
+   ],
+   "search": [
+    296,
+    140,
+    848,
+    48
+   ],
+   "heading": null,
+   "season": null,
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "desktop-1440 downloads": {
+  "width": 1440,
+  "anchors": {
+   "header": [
+    296,
+    0,
+    848,
+    64
+   ],
+   "nav": [
+    818,
+    16,
+    336,
+    32
+   ],
+   "main": [
+    296,
+    64,
+    848,
+    378
+   ],
+   "search": null,
+   "heading": [
+    296,
+    128,
+    95,
+    28
+   ],
+   "season": null,
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "desktop-1440 devices": {
+  "width": 1440,
+  "anchors": {
+   "header": [
+    296,
+    0,
+    848,
+    64
+   ],
+   "nav": [
+    818,
+    16,
+    336,
+    32
+   ],
+   "main": [
+    296,
+    64,
+    848,
+    593
+   ],
+   "search": null,
+   "heading": [
+    296,
+    128,
+    848,
+    28
+   ],
+   "season": null,
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "desktop-1440 settings": {
+  "width": 1440,
+  "anchors": {
+   "header": [
+    296,
+    0,
+    848,
+    64
+   ],
+   "nav": [
+    818,
+    16,
+    336,
+    32
+   ],
+   "main": [
+    296,
+    64,
+    848,
+    496
+   ],
+   "search": null,
+   "heading": [
+    296,
+    128,
+    848,
+    28
+   ],
+   "season": null,
+   "token": [
+    316,
+    304,
+    681,
+    44
+   ],
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "desktop-1440 player": {
+  "width": 1440,
+  "anchors": {
+   "header": [
+    0,
+    0,
+    1440,
+    126
+   ],
+   "nav": null,
+   "main": [
+    0,
+    0,
+    1440,
+    900
+   ],
+   "search": null,
+   "heading": [
+    77,
+    16,
+    1326,
+    24
+   ],
+   "season": null,
+   "token": null,
+   "video": [
+    0,
+    0,
+    1440,
+    900
+   ],
+   "settingsButton": [
+    1239,
+    847,
+    40,
+    40
+   ]
+  }
+ },
+ "tv-1920 home": {
+  "width": 1920,
+  "anchors": {
+   "header": [
+    324,
+    0,
+    1272,
+    96
+   ],
+   "nav": [
+    1117,
+    24,
+    494,
+    48
+   ],
+   "main": [
+    324,
+    96,
+    1272,
+    2740
+   ],
+   "search": [
+    324,
+    200,
+    1272,
+    72
+   ],
+   "heading": null,
+   "season": null,
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "tv-1920 home-search": {
+  "width": 1920,
+  "anchors": {
+   "header": [
+    324,
+    0,
+    1272,
+    96
+   ],
+   "nav": [
+    1117,
+    24,
+    494,
+    48
+   ],
+   "main": [
+    324,
+    96,
+    1272,
+    1296
+   ],
+   "search": [
+    324,
+    200,
+    1272,
+    72
+   ],
+   "heading": null,
+   "season": null,
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "tv-1920 title-film": {
+  "width": 1920,
+  "anchors": {
+   "header": [
+    324,
+    -25,
+    1272,
+    96
+   ],
+   "nav": [
+    1117,
+    -1,
+    494,
+    48
+   ],
+   "main": [
+    324,
+    71,
+    1272,
+    1129
+   ],
+   "search": null,
+   "heading": [
+    324,
+    330,
+    864,
+    192
+   ],
+   "season": null,
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "tv-1920 title-series": {
+  "width": 1920,
+  "anchors": {
+   "header": [
+    324,
+    -25,
+    1272,
+    96
+   ],
+   "nav": [
+    1117,
+    -1,
+    494,
+    48
+   ],
+   "main": [
+    324,
+    71,
+    1272,
+    2511
+   ],
+   "search": null,
+   "heading": [
+    324,
+    330,
+    864,
+    192
+   ],
+   "season": [
+    1442,
+    1272,
+    154,
+    48
+   ],
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "tv-1920 torrents": {
+  "width": 1920,
+  "anchors": {
+   "header": [
+    324,
+    0,
+    1272,
+    96
+   ],
+   "nav": [
+    1117,
+    24,
+    494,
+    48
+   ],
+   "main": [
+    324,
+    96,
+    1272,
+    1423
+   ],
+   "search": [
+    324,
+    200,
+    1272,
+    72
+   ],
+   "heading": null,
+   "season": null,
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "tv-1920 downloads": {
+  "width": 1920,
+  "anchors": {
+   "header": [
+    324,
+    0,
+    1272,
+    96
+   ],
+   "nav": [
+    1117,
+    24,
+    494,
+    48
+   ],
+   "main": [
+    324,
+    96,
+    1272,
+    556
+   ],
+   "search": null,
+   "heading": [
+    324,
+    182,
+    138,
+    42
+   ],
+   "season": null,
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "tv-1920 devices": {
+  "width": 1920,
+  "anchors": {
+   "header": [
+    324,
+    0,
+    1272,
+    96
+   ],
+   "nav": [
+    1117,
+    24,
+    494,
+    48
+   ],
+   "main": [
+    324,
+    96,
+    1272,
+    861
+   ],
+   "search": null,
+   "heading": [
+    324,
+    182,
+    1272,
+    42
+   ],
+   "season": null,
+   "token": null,
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "tv-1920 settings": {
+  "width": 1920,
+  "anchors": {
+   "header": [
+    324,
+    0,
+    1272,
+    96
+   ],
+   "nav": [
+    1117,
+    24,
+    494,
+    48
+   ],
+   "main": [
+    324,
+    96,
+    1272,
+    734
+   ],
+   "search": null,
+   "heading": [
+    324,
+    182,
+    1272,
+    42
+   ],
+   "season": null,
+   "token": [
+    354,
+    446,
+    1024,
+    66
+   ],
+   "video": null,
+   "settingsButton": null
+  }
+ },
+ "tv-1920 player": {
+  "width": 1920,
+  "anchors": {
+   "header": [
+    0,
+    0,
+    1920,
+    186
+   ],
+   "nav": null,
+   "main": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "search": null,
+   "heading": [
+    110,
+    21,
+    1759,
+    36
+   ],
+   "season": null,
+   "token": null,
+   "video": [
+    0,
+    0,
+    1920,
+    1080
+   ],
+   "settingsButton": [
+    1624,
+    1002,
+    60,
+    60
+   ]
+  }
+ }
+}

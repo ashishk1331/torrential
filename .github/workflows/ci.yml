@@ -51,6 +51,25 @@ jobs:
           unshare -rn sh -c 'ip link set lo up && ip addr add 192.168.1.23/24 dev lo scope global &&
             BLOOD_NO_VERDICT_CACHE=1 TORRENTIAL_PROGRAM=$RUNNER_TEMP/torrential blood test pkg/cli/tests'
 
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Wave 1 finishes the pages this test covers; until then it reports without blocking.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/toolchain
+      - run: npm ci --prefix pkg/web/layout-test
+      - run: node pkg/web/layout-test/run.mjs --out layout-out
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: web-layout-pictures
+          path: layout-out
+          if-no-files-found: warn
+
   windows:
     # A tag's release builds and tries Windows itself.
     if: github.ref_type != 'tag'

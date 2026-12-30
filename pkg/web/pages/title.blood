@@ -204,7 +204,7 @@ fn title_view(a: App, id: str) -> web.dom.Node needs { Page } {
     let shown = match page {
         .Some(_) => part("main", "page", .Details, a.turn, a.pictures.turn),
         .None => match a.kept.error {
-            .Some(error) => box("main", "flex max-w-[60ch] flex-col items-start gap-2 pt-[min(8vh,--spacing(16))]", [
+            .Some(error) => box("main", "flex max-w-[60ch] flex-col items-start gap-2 page-top", [
                 say("h1", "text-lg font-medium text-ink", "This title cannot be shown"),
                 say("p", "text-base text-pretty text-soft sm:text-sm", web.format.sentence(error.message)),
                 hint_of(error, "text-base text-pretty text-pencil sm:text-sm"),
