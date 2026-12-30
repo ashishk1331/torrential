@@ -1,7 +1,7 @@
 /// What opens beside or over the picture: the torrent's videos, the title's sources, playback details, and shortcuts.
 namespace web
 
-const PANEL: str = "absolute inset-y-0 right-0 z-30 flex w-88 max-w-full animate-appear flex-col bg-raised/95 inset-ring inset-ring-white/10 backdrop-blur-md motion-reduce:animate-none"
+const PANEL: str = "absolute inset-y-0 right-0 z-30 flex w-88 max-w-full short:w-72 animate-appear flex-col bg-raised/95 inset-ring inset-ring-white/10 backdrop-blur-md motion-reduce:animate-none"
 
 fn panel(label: [u8], title: [web.dom.Node], move close: Msg, body: web.dom.Node) -> web.dom.Node needs { Page } {
     el("aside", PANEL, [set("aria-label", label), set("data-overlay", "")], [

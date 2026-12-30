@@ -255,7 +255,7 @@ fn App.settings_view(a: App) -> web.dom.Node needs { Page } {
     } else {
         say("div", "px-2.5 pt-2 pb-1.5 text-xs font-medium text-pencil", title)
     })
-    el("div", "absolute right-(--edge-right) bottom-full z-20 mb-3 sm:right-0 max-h-[min(78vh,--spacing(144))] w-80 max-w-[calc(100vw-(--spacing(6)))] animate-pop overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl bg-neutral-900/85 p-1.5 inset-ring inset-ring-white/10 backdrop-blur-xl motion-reduce:animate-none", [
+    el("div", "absolute right-(--edge-right) bottom-full z-20 mb-3 sm:right-0 max-h-[min(78vh,--spacing(144))] w-80 max-w-[calc(100vw-(--spacing(6)))] animate-pop overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl bg-neutral-900/85 p-1.5 inset-ring inset-ring-white/10 backdrop-blur-xl motion-reduce:animate-none max-sm:fixed max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:mb-0 max-sm:max-h-[70dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)] short:max-h-[min(67dvh,--spacing(120))] short:w-72", [
         set("role", "menu"), set("aria-label", title), on("keydown", a.on_stage(.MenuKey)),
     ], [
         el("div", "animate-page motion-reduce:animate-none", [style("--page-from", if leads { "10px" } else { "-10px" }), ready(a.on_stage(.MenuShown))], kids).keyed(name),
