@@ -431,6 +431,46 @@ async function openAt(browser, baseUrl, size, pageSpec, width = size.width, heig
   return { context, page };
 }
 
+async function bottomNavKeyboardChecks(browser, baseUrl) {
+  const size = { touch: true, tv: false };
+  const spec = PAGES.find((p) => p.name === 'torrents');
+  const { context, page } = await openAt(browser, baseUrl, size, spec, 412, 892);
+  const visible = () => page.evaluate(() => {
+    const nav = document.querySelector('nav[aria-label="Main"]');
+    return !!nav && getComputedStyle(nav).display !== 'none';
+  });
+  try {
+    if (!(await visible())) fail('bottom-nav:keyboard', 'bottom navigation is not visible on a portrait phone');
+    await page.focus('input[type=search]');
+    await settle(page);
+    if (await visible()) fail('bottom-nav:keyboard', 'bottom navigation stays visible while a text field has focus');
+    await page.evaluate(() => document.activeElement?.blur());
+    await settle(page);
+    if (!(await visible())) fail('bottom-nav:keyboard', 'bottom navigation did not come back after the text field lost focus');
+
+    const label = await page.evaluate(() => {
+      const found = [...document.querySelectorAll('label')].find((el) => el.innerText.trim() === 'Everything');
+      if (!found) return null;
+      const r = found.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    if (!label) fail('bottom-nav:keyboard', 'the Everything radio label was not found');
+    else {
+      await page.mouse.click(label.x, label.y);
+      await settle(page);
+      const state = await page.evaluate(() => ({
+        radioFocused: document.activeElement?.matches('input[type=radio]') ?? false,
+        checked: [...document.querySelectorAll('input[name=scope]')].some((el) => el.checked && el.closest('label')?.innerText.trim() === 'Everything'),
+      }));
+      if (!state.checked) fail('bottom-nav:keyboard', 'the Everything radio did not get selected');
+      if (!(await visible())) fail('bottom-nav:keyboard', 'pressing the Video/Everything radio button hid the bottom navigation');
+      else if (state.radioFocused && (await visible())) console.log('ok   bottom-nav:keyboard');
+    }
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
 async function rotationChecks(browser, baseUrl) {
   const phone = { touch: true, tv: false };
   const home = PAGES.find((p) => p.name === 'home');
@@ -544,6 +584,7 @@ async function main() {
     }
   }
 
+  await bottomNavKeyboardChecks(browser, server.url);
   await rotationChecks(browser, server.url);
 
   if (recordBaseline) {
