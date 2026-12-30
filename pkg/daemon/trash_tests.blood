@@ -118,3 +118,16 @@ test "a name is numbered before its extension" {
     assert numbered(".hidden", 2) == ".hidden.2" && numbered("a.b.c", 2) == "a.b.2.c"
     assert escaped("/é a/b(1)'~*!.mkv") == "/%C3%A9%20a/b(1)'~*!.mkv"
 }
+
+fn permanent_takes_only_the_file(root: str) needs { Sys, Disk } fails { std.sys.IoError } {
+    write("$root/Downloads/film.mkv", "film")?
+    write("$root/Downloads/other.mkv", "other")?
+    let took = trashed(.Permanent, "$root/Downloads", "film.mkv", host.identity("$root/Downloads/film.mkv")?)?
+    assert took == Result.Ok(Trashed.Moved)
+    assert there_not("$root/Downloads/film.mkv") && there("$root/Downloads/other.mkv")
+    assert names_in("$root/Downloads") == ["other.mkv"]
+}
+
+test "permanent delete removes the file that was asked for and nothing else" {
+    provide { std.sys.SystemFs, std.sys.SystemEnv, std.sys.Clock.Live, std.sys.SystemStdio, std.os.Libc, host.Disk } { provide { Disk.Fake(plain_disk()) } { with_folder({ root => permanent_takes_only_the_file(root)? })? } }
+}

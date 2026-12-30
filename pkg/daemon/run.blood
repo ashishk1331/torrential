@@ -223,6 +223,7 @@ fn app_secret_of(env: Env) -> Option<str> {
 }
 
 fn trash_of(env: Env, paths: Paths) -> Trash {
+    if env.get("TORRENTIAL_DELETE") == Option.Some("permanent") { return .Permanent }
     if env.is_test() { return .At(env.hook(daemon.hooks.TRASH) ?? daemon.files.join(paths.state, "trash")) }
     Trash.system(env.get("XDG_DATA_HOME") ?? daemon.files.join(env.home() ?? "/", ".local/share"))
 }

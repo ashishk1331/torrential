@@ -14,6 +14,8 @@ pub enum Trash {
     Freedesktop { home: str },
     /// Only the freedesktop trash in this folder. Tests use it, so they never touch the person's Trash.
     At(str),
+    /// Delete outright, for Android where no Trash exists.
+    Permanent,
 }
 
 /// What a move to the Trash did with a file.
@@ -69,6 +71,17 @@ pub fn Trash.put(t: Trash, folder: host.Folder, name: str, path: str, file: host
             let trash = opened(dir)?
             defer host.Folder.close(move trash)
             put_in(trash, folder, name, path, file)?
+        },
+        .Permanent => {
+            let entry = match (try folder.entry(name)) {
+                .Ok(entry) => entry,
+                .Err(e) => { if e.kind == std.sys.IoKind.NotFound { return .Moved }; fail stays(e) },
+            }
+            if entry.identity != file { fail Stays.For(REPLACED) }
+            match (try folder.remove_file(name)) {
+                .Ok(_) => {},
+                .Err(e) => fail stays(e),
+            }
         },
     }
     .Moved
