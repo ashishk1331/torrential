@@ -65,7 +65,7 @@ fn steps_view(move steps: Vec<Step>, now: u64) -> web.dom.Node needs { Page } {
         ]))
         at += 1
     }
-    el("ol", "flex flex-col gap-3", [set("role", "list"), set("aria-label", "Starting")], rows)
+    el("ol", "flex flex-col gap-3 short:gap-1.5", [set("role", "list"), set("aria-label", "Starting")], rows)
 }
 
 /// The screen before the first frame of a torrent's video: what is being played, and which step toward playing is
@@ -77,12 +77,12 @@ fn starting_view(step: u64, name: str, state: web.dom.Node) -> web.dom.Node need
     if !name.is_empty() {
         let own = web.release.readable(name)
         named = div("flex flex-col gap-2", [
-            say("h1", "text-3xl font-semibold tracking-tight text-balance text-ink sm:text-4xl", own.title),
+            say("h1", "text-3xl font-semibold tracking-tight text-balance text-ink sm:text-4xl short:text-2xl", own.title),
             if own.tags.is_empty() { none() } else { say("p", "text-sm text-pencil", own.tags) },
         ])
     }
-    div("absolute inset-0 flex items-end bg-radial-[at_15%_95%] from-raised to-black to-70% pr-[max(--spacing(6),7vw,env(safe-area-inset-right))] pb-[max(--spacing(8),11vh)] pl-[max(--spacing(6),7vw,env(safe-area-inset-left))]", [
-        div("flex max-w-xl animate-appear flex-col gap-8 motion-reduce:animate-none", [
+    div("absolute inset-0 flex items-end bg-radial-[at_15%_95%] from-raised to-black to-70% pr-[max(--spacing(6),7vw,env(safe-area-inset-right))] pb-[max(--spacing(8),11vh)] short:pb-4 pl-[max(--spacing(6),7vw,env(safe-area-inset-left))]", [
+        div("flex max-w-xl animate-appear flex-col gap-8 motion-reduce:animate-none short:gap-3", [
             named, steps_view(move steps, step), div("min-h-5 text-sm text-soft", [state]),
         ]),
     ])
@@ -130,7 +130,7 @@ fn App.ended_view(a: App) -> web.dom.Node needs { Page } {
             say("h2", "text-2xl font-semibold tracking-tight text-balance text-ink", n.0),
         ])
     }
-    div("absolute inset-0 flex flex-col items-center justify-center gap-6 bg-black/70 p-6 text-center", [
+    div("absolute inset-0 flex flex-col items-center justify-center gap-6 overflow-y-auto bg-black/70 p-6 text-center short:gap-2 short:p-3", [
         move head,
         if counts {
             div("h-0.5 w-48 overflow-hidden rounded-full bg-white/15", [
@@ -156,7 +156,7 @@ fn App.problem(a: App, title: [u8], error: Option<web.api.Error>, says: web.dom.
         hint = hint_of(e, "text-sm text-pretty text-pencil")
     }
     let others = a.stage.on && !(a.player_kind() is .Torrent)
-    el("div", "absolute inset-0 flex flex-col items-center justify-center gap-5 bg-black/70 p-6 text-center", [set("role", "alert")], [
+    el("div", "absolute inset-0 flex flex-col items-center justify-center gap-5 overflow-y-auto bg-black/70 p-6 text-center short:gap-2 short:p-3", [set("role", "alert")], [
         div("flex max-w-[52ch] flex-col gap-2", [say("h2", "text-lg font-medium text-balance text-ink", title), move why, move hint, says]),
         if fix.is_empty() { none() } else { say("code", "rounded-lg bg-white/5 px-3 py-2 font-mono text-sm text-ink inset-ring inset-ring-white/10 select-all", fix) },
         if note.is_empty() { none() } else { box("p", "max-w-[52ch] text-sm text-pretty text-pencil", note) },

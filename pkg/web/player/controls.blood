@@ -8,7 +8,7 @@ fn App.clock_view(a: App, part: Part, classes: str) -> web.dom.Node needs { Page
         set("aria-label", label), set("title", label), set("data-time", ""),
     ], [
         el("span", "", [ready(a.on_stage(.Shown(part)))], [txt("0:00")]),
-        say("span", "font-normal text-ink/60 max-sm:hidden", web.text.glue([" / ", if length > 0.0 { web.format.clock(length) } else { "–:––" }])),
+        say("span", "font-normal text-ink/60", web.text.glue([" / ", if length > 0.0 { web.format.clock(length) } else { "–:––" }])),
     ])
 }
 
@@ -18,7 +18,7 @@ fn App.volume_view(a: App) -> web.dom.Node needs { Page } {
     div("group/volume flex items-center pointer-coarse:max-sm:hidden tv:hidden", [
         control(if silent { "Unmute (M)" } else { "Mute (M)" }, if silent { web.icon.SPEAKER_X_MARK_20 } else { web.icon.SPEAKER_WAVE_20 }, "", a.on_stage(.Do(.Mute)), []),
         div("flex w-0 items-center overflow-hidden transition-[width] duration-200 group-focus-within/volume:w-24 group-hover/volume:w-24 motion-reduce:transition-none max-sm:hidden", [
-            range("volume", "Volume", "mx-2 slider w-20 shrink-0", (0.0, 1.0, 0.01), volume, volume * 100.0, a.on_stage(.Volume)),
+            range("volume", "Volume", "mx-2 slider w-20 shrink-0 pointer-coarse:h-11 pointer-coarse:py-5 pointer-coarse:bg-clip-content", (0.0, 1.0, 0.01), volume, volume * 100.0, a.on_stage(.Volume)),
         ]),
     ])
 }
