@@ -143,6 +143,8 @@ test "a stream copies what browsers decode and converts the rest" {
         == "-v error -nostdin -copyts -i $URL -map 0:0 $fit -c:v h264_videotoolbox -profile:v high -b:v 8M $tail"
     assert line(daemon.media.ffmpeg.stream(URL, film, 1.0, .None, .H264, .X264, false))
         .contains("$fit -c:v libx264 -preset veryfast -crf 21 -profile:v high -map 0:2")
+    assert line(daemon.media.ffmpeg.stream(URL, film, 1.0, .None, .H264, .MediaCodec, false))
+        .contains("$fit -c:v h264_mediacodec -b:v 8M -map 0:2")
 }
 
 test "a paced conversion reads at one and a half times its speed after a minute" {
