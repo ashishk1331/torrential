@@ -224,7 +224,7 @@ pub fn details_view(a: App) -> web.dom.Node needs { Page } {
     let d = page.details
     let id = d.card.id.text()
     let primary = primary_of(page)
-    let named = say("span", "text-4xl font-semibold tracking-tight text-balance text-ink sm:text-5xl", d.card.name)
+    let named = say("span", "text-4xl font-semibold tracking-tight text-balance text-ink sm:text-5xl short:text-3xl", d.card.name)
     let play: Vec<web.dom.Node> = match primary {
         .Some(p) => [
             link(web.route.play(p.video, .None), web.text.glue([button_class(.Primary, .Large), " max-sm:w-full"]), [], [
@@ -244,7 +244,7 @@ pub fn details_view(a: App) -> web.dom.Node needs { Page } {
     box("main", "flex flex-col gap-12 pt-[min(24vh,--spacing(52))] short:gap-5 short:pt-2", [
         box("section", "flex max-w-xl flex-col gap-5 short:max-w-none short:flex-row short:items-start short:gap-x-6", [
             div("contents short:flex short:min-w-0 short:flex-1 short:flex-col short:gap-3", [
-                box("h1", "order-1 flex min-h-24 items-end sm:min-h-32 short:min-h-12 short:h-12 short:overflow-hidden", [if d.art.logo { logo(a, web.api.art_url(id, .Logo), d.card.name, named) } else { named }]),
+                box("h1", "order-1 flex min-h-24 items-end sm:min-h-32 short:min-h-12", [if d.art.logo { logo(a, web.api.art_url(id, .Logo), d.card.name, named) } else { named }]),
                 facts_view(page),
                 div("order-5 flex flex-wrap items-center gap-2 pt-1 short:gap-1.5 short:pt-0", play),
             ]),

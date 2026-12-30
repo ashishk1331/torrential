@@ -156,7 +156,7 @@ fn App.logo_measure(mut a: App, src: str, image: web.js.Val) needs { Page } {
 pub fn logo(a: App, src: str, alt: str, fallback: web.dom.Node) -> web.dom.Node needs { Page } {
     // Until the logo is measured, the frame stays out of the layout and the picture loads unseen. It is the
     // same picture element afterwards, so it still fades in once framed.
-    let frame = "contents data-framed:relative data-framed:block data-framed:aspect-(--ratio) data-framed:w-[min(100%,--spacing(96),--spacing(24)*var(--ratio))] data-framed:overflow-hidden data-framed:drop-shadow-lg sm:data-framed:w-[min(100%,--spacing(96),--spacing(32)*var(--ratio))]"
+    let frame = "contents data-framed:relative data-framed:block data-framed:aspect-(--ratio) data-framed:w-[min(100%,--spacing(96),--spacing(24)*var(--ratio))] data-framed:overflow-hidden data-framed:drop-shadow-lg sm:data-framed:w-[min(100%,--spacing(96),--spacing(32)*var(--ratio))] short:data-framed:w-[min(100%,--spacing(64),--spacing(16)*var(--ratio))]"
     match a.pictures.inks.get(src) {
         .Some(ink) => el("div", frame, [set("data-framed", ""), style("--ratio", web.text.number(ink.ratio))], [
             picture_of(a, src, alt, "absolute max-w-none", true, [
@@ -166,7 +166,7 @@ pub fn logo(a: App, src: str, alt: str, fallback: web.dom.Node) -> web.dom.Node 
                 style("height", percentage(100.0 / ink.height)),
             ], fallback),
         ]),
-        .None => box("div", frame, [picture_of(a, src, alt, "h-24 w-auto sm:h-32", true, [], fallback)]),
+        .None => box("div", frame, [picture_of(a, src, alt, "h-24 w-auto sm:h-32 short:h-16", true, [], fallback)]),
     }
 }
 

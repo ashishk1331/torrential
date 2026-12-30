@@ -52,8 +52,8 @@ fn passed_view(title: [u8], passed: Vec<Passed>) -> web.dom.Node needs { Page } 
     ])
 }
 
-const LOW: str = "absolute inset-0 flex items-end overflow-y-auto pt-20 pr-[max(--spacing(6),7vw,env(safe-area-inset-right))] pb-[max(--spacing(8),11vh)] pl-[max(--spacing(6),7vw,env(safe-area-inset-left))]"
-const COLUMN: str = "flex w-full max-w-xl animate-appear flex-col gap-8 motion-reduce:animate-none"
+const LOW: str = "absolute inset-0 flex items-end overflow-y-auto pt-20 pr-[max(--spacing(6),7vw,env(safe-area-inset-right))] pb-[max(--spacing(8),11vh)] pl-[max(--spacing(6),7vw,env(safe-area-inset-left))] short:pt-4 short:pb-4"
+const COLUMN: str = "flex w-full max-w-xl animate-appear flex-col gap-8 motion-reduce:animate-none short:gap-3"
 
 /// The screen before the first frame of a title: what plays, and what the engine is doing toward it: 0 finding sources,
 /// 1 trying them, 2 reading the video, 3 buffering. `state` is how the download that plays is doing.
