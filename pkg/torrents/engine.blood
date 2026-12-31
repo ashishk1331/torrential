@@ -613,7 +613,7 @@ fn Keeper.missing(k: Keeper, i: u64, s: btorrent.TorrentStatus) -> Option<daemon
 
 /// Says when the bound interface goes down or comes back. Trackers that failed meanwhile can wait up to an hour to be
 /// asked again, so its return asks them at once.
-fn Keeper.watch_interface(mut k: Keeper) needs { host.NetworkCalls, std.sys.Clock, std.sys.Stdio } {
+fn Keeper.watch_interface(mut k: Keeper) needs { host.NetworkCalls, std.sys.Fs, std.sys.Clock, std.sys.Stdio } {
     let (name, was) = match k.bound { .Some(b) => (b.name.clone(), b.up), .None => return }
     let up = interface_up(name)
     if was == Option.Some(up) { return }

@@ -166,7 +166,7 @@ test "the upload limits hold for peers at home and on this machine too" {
 }
 
 test "an interface is up when it has an address peers can reach" {
-    provide { host.NetworkCalls } {
+    provide { host.NetworkCalls, std.sys.SystemFs } {
         assert interface_up(if std.os.macos() { "lo0" } else { "lo" })
         assert !interface_up("tr-missing0")
         assert !interface_up("")

@@ -50,23 +50,25 @@ pub fn parse(env: daemon.Env) -> Host fails { core.Error } {
 }
 
 /// Reads the app's network file, or None when it is missing, unreadable or not what the app writes.
+/// Bad DNS servers and interfaces are skipped so one unusable address cannot hold the session forever.
 pub fn read_network(path: str) -> Option<NetworkFile> needs { std.sys.Fs } {
     let text = try { std.sys.Fs.read_text(path)? } catch { _ => return .None }
     let read: Result<NetworkFile, std.json.Bad> = try { core.json.decode<NetworkFile>(text)? }
-    match read { .Ok(network) => if valid_network(network) { .Some(network) } else { .None }, .Err(_) => .None }
+    match read { .Ok(network) => .Some(usable_network(network)), .Err(_) => .None }
 }
 
-fn valid_network(network: NetworkFile) -> bool {
+fn usable_network(network: NetworkFile) -> NetworkFile {
+    let out = NetworkFile { hold: network.hold }
     for server in network.dns {
         let read: Option<std.sys.IpAddr> = try { .Some(std.sys.IpAddr.parse(server)?) } catch { _ => .None }
-        if read.is_none() { return false }
+        if read.is_some() { out.dns.push(server.clone()) }
     }
     for interface in network.interfaces {
-        if interface.name.is_empty() || interface.name.len() > 15 { return false }
-        let read: Option<std.sys.Ipv4Addr> = try { .Some(std.sys.Ipv4Addr.parse(interface.ip)?) } catch { _ => .None }
-        if read.is_none() { return false }
+        if interface.name.is_empty() || interface.name.len() > 15 { continue }
+        let read: Option<std.sys.IpAddr> = try { .Some(std.sys.IpAddr.parse(interface.ip)?) } catch { _ => .None }
+        if read.is_some() { out.interfaces.push(interface.clone()) }
     }
-    true
+    out
 }
 
 /// Watches the app's network file and holds or resumes the torrent session. Before the first good read, hold is on.
@@ -87,7 +89,7 @@ pub fn watch_network(env: daemon.Env, hub: std.sync.Shared<daemon.Hub>) needs { 
     }
 }
 
-test "the network file reads the app's JSON and rejects bad addresses" {
+test "the network file reads IPv6 and skips bad addresses" {
     provide { std.sys.Host } {
     let path = "/tmp/torrential-network-test.json"
     std.sys.Fs.write(path, std.bytes.of_str("{\"dns\":[\"1.1.1.1\"],\"interfaces\":[{\"name\":\"wlan0\",\"ip\":\"192.168.1.23\"}],\"hold\":false}")) ?? ()
@@ -95,8 +97,12 @@ test "the network file reads the app's JSON and rejects bad addresses" {
         .Some(net) => assert(net.hold == false && net.interfaces.len() == 1 && net.interfaces[0].name == "wlan0"),
         .None => assert(false),
     }
-    std.sys.Fs.write(path, std.bytes.of_str("{\"dns\":[],\"interfaces\":[{\"name\":\"wlan0\",\"ip\":\"not-an-ip\"}],\"hold\":true}")) ?? ()
-    assert(read_network(path).is_none())
+    std.sys.Fs.write(path, std.bytes.of_str("{\"dns\":[\"not-an-ip\",\"2606:4700:4700::1111\"],\"interfaces\":[{\"name\":\"wlan0\",\"ip\":\"not-an-ip\"},{\"name\":\"rmnet4\",\"ip\":\"2409:408c:8619:77fa::1a4c:b8a0\"}],\"hold\":false}")) ?? ()
+    match read_network(path) {
+        .Some(net) => assert(net.hold == false && net.dns.len() == 1 && net.dns[0] == "2606:4700:4700::1111" && net.interfaces.len() == 1
+            && net.interfaces[0].name == "rmnet4" && net.interfaces[0].ip == "2409:408c:8619:77fa::1a4c:b8a0"),
+        .None => assert(false),
+    }
     try { std.sys.Fs.remove(path)? } catch { std.sys.IoError { .. } => () }
     }
 }
