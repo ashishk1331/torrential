@@ -42,7 +42,9 @@ jobs:
         run: |
           work=$PWD/target/blood
           export BLOOD_CPU=generic
-          export BLOOD_CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang"
+          export ANDROID_LL_CC=clang-20
+          export ANDROID_NDK_CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang"
+          export BLOOD_CC=$PWD/pkg/order/android-cc
           blood build cli.main --target android-arm64 --opt z --strip-blame -o "$work/libtorrential.so"
 
       - name: Check the Android binary

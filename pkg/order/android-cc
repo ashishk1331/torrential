@@ -1,0 +1,10 @@
+#!/bin/sh
+# Stands in for clang in a build for Android. Clang 18, which NDK r27 has, refuses the LLVM code Blood writes, so clang 20
+# compiles that. The NDK's own clang compiles C, for its headers, and links, for its libraries.
+#
+# ANDROID_LL_CC names clang 20, and ANDROID_NDK_CC the NDK's clang.
+set -eu
+for arg; do
+  case $arg in *.ll) exec "${ANDROID_LL_CC:-clang-20}" "$@" ;; esac
+done
+exec "${ANDROID_NDK_CC:?names the clang of the NDK}" "$@"
