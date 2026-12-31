@@ -11,6 +11,7 @@ const MOST_RESULTS: u16 = 200
 /// Answers the request for `/api/{route}` from this machine or a paired device.
 pub fn answer(mut c: daemon.http.Connection, ctx: daemon.Ctx, request: daemon.http.Request, route: str, asker: daemon.devices.Asker) -> bool
     needs { daemon.http.Serving } fails { daemon.http.Gone } {
+    if ctx.app_secret.is_some() && app_removed(route) { return c.empty(ctx, "404 Not Found", "", request.keep_alive)? }
     match (request.method, route) {
         (.Post, "search") => return search(mut c, ctx, request)?,
         (.Get, "title/sources") => return sources(mut c, ctx, request, asker)?,
@@ -32,6 +33,9 @@ pub fn answer(mut c: daemon.http.Connection, ctx: daemon.Ctx, request: daemon.ht
     let reply: Result<str, core.Error> = if at_hand { try respond(ctx, request, route, asker) } else { c.during<Result<str, core.Error>>(ctx, { => try respond(ctx, request, route, asker) })? }
     match reply { .Ok(body) => c.json(ctx, "200 OK", body, request)?, .Err(e) => c.failure(ctx, request, e)? }
 }
+
+/// Routes the on-device app does not have, so it answers 404 for them.
+fn app_removed(route: str) -> bool { route == "pair" || route == "devices" || route.starts_with("devices/") || route == "tvs" || route == "cast" || route.starts_with("cast/") }
 
 /// The JSON that answers `request`.
 fn respond(ctx: daemon.Ctx, request: daemon.http.Request, route: str, asker: daemon.devices.Asker) -> str needs { daemon.http.Serving } fails { core.Error } {

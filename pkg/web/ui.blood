@@ -128,8 +128,40 @@ pub fn torrential_mark() -> web.dom.Node needs { Page } {
 /// The top of every page but the player's, and its main navigation. On a portrait phone the navigation
 /// is the same nav element, pinned to the bottom with an icon and a label for each page.
 /// Whether this page was copied into the Android app.
-fn android_page() -> bool needs { web.js.Js } {
+pub fn android_page() -> bool needs { web.js.Js } {
     web.js.document().call("querySelector", [web.js.text("meta[name=torrential-app]")]).exists()
+}
+
+fn nav_links(a: App, current: Tab, item: str, icon: str, active: u64) -> Vec<web.dom.Node> needs { Page } {
+    let links: Vec<web.dom.Node> = []
+    for tab in nav_tabs(a.on_mac, android_page()) {
+        let children: Vec<web.dom.Node> = match tab {
+            .Search => [svg(web.icon.MAGNIFYING_GLASS_16, icon), txt("Search")],
+            .Downloads => {
+                let kids: Vec<web.dom.Node> = [svg(web.icon.QUEUE_LIST_20, icon), txt("Downloads")]
+                if active > 0 { kids.push(say("span", "text-action tabular-nums", web.text.glue([" ", web.text.whole(active)]))) }
+                kids
+            },
+            .Devices => [svg(web.icon.TV_20, icon), txt("Devices")],
+            _ => [svg(web.icon.COG_6_TOOTH_20, icon), txt("Settings")],
+        }
+        links.push(link(match tab {
+            .Search => "/",
+            .Downloads => "/downloads",
+            .Devices => "/devices",
+            .Settings => "/settings",
+            _ => "/",
+        }, item, [set_if(current == tab, "aria-current", "page")], children))
+    }
+    links
+}
+
+/// The tabs the app shows: Search, Downloads and Settings, or Devices too on a Mac desktop page.
+pub fn nav_tabs(on_mac: bool, android: bool) -> Vec<Tab> {
+    let tabs: Vec<Tab> = [Tab.Search, Tab.Downloads]
+    if on_mac && !android { tabs.push(Tab.Devices) }
+    tabs.push(Tab.Settings)
+    tabs
 }
 
 pub fn header(a: App, current: Tab) -> web.dom.Node needs { Page } {
@@ -156,16 +188,7 @@ pub fn header(a: App, current: Tab) -> web.dom.Node needs { Page } {
         ]),
         // A line about the engine. On a phone it takes a row of its own under the navigation.
         div("min-w-0 max-sm:order-last max-sm:basis-full sm:flex-1", [says]),
-        el("nav", "flex shrink-0 items-center gap-1 sm:-mr-2.5 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:items-stretch max-sm:gap-0 max-sm:border-t max-sm:border-rule max-sm:bg-paper/95 max-sm:px-1 max-sm:pt-1 max-sm:pb-[env(safe-area-inset-bottom)] max-sm:backdrop-blur-md", [set("aria-label", "Main")], [
-            link("/", item, [set_if(current == Tab.Search, "aria-current", "page")], [svg(web.icon.MAGNIFYING_GLASS_16, icon), txt("Search")]),
-            link("/downloads", item, [set_if(current == Tab.Downloads, "aria-current", "page")], [
-                svg(web.icon.QUEUE_LIST_20, icon),
-                txt("Downloads"),
-                if active > 0 { say("span", "text-action tabular-nums", web.text.glue([" ", web.text.whole(active)])) } else { none() },
-            ]),
-            if a.on_mac { link("/devices", item, [set_if(current == Tab.Devices, "aria-current", "page")], [svg(web.icon.TV_20, icon), txt("Devices")]) } else { none() },
-            link("/settings", item, [set_if(current == Tab.Settings, "aria-current", "page")], [svg(web.icon.COG_6_TOOTH_20, icon), txt("Settings")]),
-        ]),
+        el("nav", "flex shrink-0 items-center gap-1 sm:-mr-2.5 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-30 max-sm:items-stretch max-sm:gap-0 max-sm:border-t max-sm:border-rule max-sm:bg-paper/95 max-sm:px-1 max-sm:pt-1 max-sm:pb-[env(safe-area-inset-bottom)] max-sm:backdrop-blur-md", [set("aria-label", "Main")], nav_links(a, current, item, icon, active)),
     ])
 }
 
@@ -253,4 +276,11 @@ fn notice_view(a: App) -> web.dom.Node needs { Page } {
             press("shrink-0 rounded-sm text-soft hover:text-ink pointer-coarse:py-2.5", .Notice(.Close), [], [txt(if said.1 { "Reload" } else { "Dismiss" })]),
         ]),
     }
+}
+
+test "the app has exactly three tabs and the desktop keeps Devices" {
+    assert nav_tabs(true, true) == [Tab.Search, Tab.Downloads, Tab.Settings]
+    assert nav_tabs(false, true) == [Tab.Search, Tab.Downloads, Tab.Settings]
+    assert nav_tabs(true, false) == [Tab.Search, Tab.Downloads, Tab.Devices, Tab.Settings]
+    assert nav_tabs(false, false) == [Tab.Search, Tab.Downloads, Tab.Settings]
 }

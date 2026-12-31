@@ -147,6 +147,8 @@ struct State {
     /// Why the engine's last try to listen on the home network failed, or None after one that worked.
     refused: Option<str> = .None
     exposure: daemon.Exposure
+    /// The app's engine has no devices or casts, so it listens on 127.0.0.1 only.
+    loopback_only: bool = false
     /// Where the engine was last told to listen, and how often that has changed.
     told: Reach = .Loopback
     changes: u64 = 0
@@ -168,6 +170,7 @@ fn State.open(s: State, now: u64) -> Option<Offer> {
 }
 
 fn State.reach(s: State, now: u64) -> Reach {
+    if s.loopback_only { return .Loopback }
     if s.open(now) is .Some(_) || !s.paired.is_empty() || !s.grants.is_empty() || s.exposure.server { .Network } else { .Loopback }
 }
 
@@ -342,6 +345,14 @@ fn State.publish(mut s: State, now: u64) -> bool {
     s.told = reach
     s.changes += 1
     true
+}
+
+/// Makes the engine listen on 127.0.0.1 only, as the on-device app has no devices or casts.
+pub fn Devices.limit_to_loopback(d: Devices) {
+    d.state.with { mut s =>
+        s.loopback_only = true
+        if s.told != .Loopback { s.told = .Loopback; s.changes += 1 }
+    }
 }
 
 /// Where the engine should listen, and a count that goes up each time that changes.

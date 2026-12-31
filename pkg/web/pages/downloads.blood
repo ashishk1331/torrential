@@ -103,7 +103,7 @@ fn App.downloads_heard(mut a: App, move m: DownloadsMsg, reply: web.api.Reply) n
         .Acted { visit, id, deed, name } => {
             if visit != a.scope { return }
             match (try reply.read<ChangeReply>()) {
-                .Ok(r) => if deed == JobDeed.Delete && !r.changes.is_empty() { a.downloads.notice = .Some(trashed(name, r.changes[0])) },
+                .Ok(r) => if deed == JobDeed.Delete && !r.changes.is_empty() { a.downloads.notice = .Some(trashed(name, r.changes[0], android_page())) },
                 .Err(error) => a.downloads.problem = .Some(error),
             }
             if a.downloads.row(id) is .Some(i) { a.downloads.rows[i].busy = false }
@@ -116,8 +116,15 @@ fn App.downloads_heard(mut a: App, move m: DownloadsMsg, reply: web.api.Reply) n
 }
 
 /// What "Delete files" did with the files of `name`, in a sentence.
-fn trashed(name: str, change: core.Change) -> str {
+fn trashed(name: str, change: core.Change, permanent: bool) -> str {
     let moved = !change.trashed.is_empty()
+    if permanent {
+        if change.kept.is_empty() || change.kept[0].reason.is_empty() {
+            return if moved { web.text.glue(["The files of ", name, " are deleted."]) } else { web.text.glue([name, " had no files on disk."]) }
+        }
+        let why = change.kept[0].reason
+        return if moved { web.text.glue(["The files of ", name, " are deleted, except ", web.format.count(change.kept.len(), "file"), " that stayed, for ", why, "."]) } else { web.text.glue(["The files of ", name, " stayed, for ", why, "."]) }
+    }
     if change.kept.is_empty() || change.kept[0].reason.is_empty() {
         return if moved { web.text.glue(["The files of ", name, " are in the Trash."]) } else { web.text.glue([name, " had no files on disk."]) }
     }
@@ -180,7 +187,7 @@ pub fn download_row(a: App, i: u64) -> web.dom.Node needs { Page } {
     let deeds: Vec<web.dom.Node> = if row.asking {
         [
             deed(row.busy, "Keep files", "", .Act { id: id.clone(), deed: .Remove }),
-            deed(row.busy, "Delete files", "Moves its files to the Trash.", .Act { id: id.clone(), deed: .Delete }),
+            deed(row.busy, "Delete files", if android_page() { "Deletes its files." } else { "Moves its files to the Trash." }, .Act { id: id.clone(), deed: .Delete }),
             deed(row.busy, "Cancel", "", .Ask { id: id.clone(), on: false }),
         ]
     } else {
@@ -201,7 +208,7 @@ pub fn download_row(a: App, i: u64) -> web.dom.Node needs { Page } {
             if job.place == core.Place.Plays {
                 remove_deed(row.busy, "Takes it off this list and deletes its files.", .Act { id: id.clone(), deed: .Remove })
             } else {
-                remove_deed(row.busy, "Takes it off this list. Asks whether to move its files to the Trash.", .Ask { id: id.clone(), on: true })
+                remove_deed(row.busy, if android_page() { "Takes it off this list. Asks whether to delete its files." } else { "Takes it off this list. Asks whether to move its files to the Trash." }, .Ask { id: id.clone(), on: true })
             },
         ]
     }
@@ -258,14 +265,22 @@ fn removed(move moved: Vec<str>, move kept: Vec<core.Kept>) -> core.Change {
 fn left(path: str, reason: str) -> core.Kept { core.Kept { path: path.clone(), reason: reason.clone() } }
 
 test "files that all went to the Trash say so" {
-    assert trashed("Sintel", removed(["/dl/Sintel/sintel.mkv", "/dl/Sintel/sintel.srt"], [])) == "The files of Sintel are in the Trash."
+    assert trashed("Sintel", removed(["/dl/Sintel/sintel.mkv", "/dl/Sintel/sintel.srt"], []), false) == "The files of Sintel are in the Trash."
 }
 
 test "files that stayed say how many and why" {
     let kept: Vec<core.Kept> = [left("/dl/Sintel/sintel.srt", "another download uses it")]
-    assert trashed("Sintel", removed(["/dl/Sintel/sintel.mkv"], move kept)) == "The files of Sintel are in the Trash, except 1 file that stayed, for another download uses it."
+    assert trashed("Sintel", removed(["/dl/Sintel/sintel.mkv"], move kept), false) == "The files of Sintel are in the Trash, except 1 file that stayed, for another download uses it."
     let none_moved: Vec<core.Kept> = [left("/dl/Sintel/sintel.mkv", "there is no Trash on the disk it is on")]
-    assert trashed("Sintel", removed([], move none_moved)) == "The files of Sintel stayed, for there is no Trash on the disk it is on."
+    assert trashed("Sintel", removed([], move none_moved), false) == "The files of Sintel stayed, for there is no Trash on the disk it is on."
 }
 
-test "a download that wrote nothing says it had no files" { assert trashed("Sintel", removed([], [])) == "Sintel had no files on disk." }
+test "a download that wrote nothing says it had no files" { assert trashed("Sintel", removed([], []), false) == "Sintel had no files on disk." }
+
+test "permanent delete says deleted and never mentions the Trash" {
+    assert trashed("Sintel", removed(["/dl/Sintel/sintel.mkv"], []), true) == "The files of Sintel are deleted."
+    let kept: Vec<core.Kept> = [left("/dl/Sintel/sintel.srt", "another download uses it")]
+    assert trashed("Sintel", removed(["/dl/Sintel/sintel.mkv"], move kept), true) == "The files of Sintel are deleted, except 1 file that stayed, for another download uses it."
+    let none_moved: Vec<core.Kept> = [left("/dl/Sintel/sintel.mkv", "it could not be deleted")]
+    assert trashed("Sintel", removed([], move none_moved), true) == "The files of Sintel stayed, for it could not be deleted."
+}

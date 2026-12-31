@@ -36,6 +36,7 @@ fn context(root: str, hub: std.sync.Shared<Hub>, exposure: Exposure, setting: Se
     let paths = paths_in(root)?
     let devices = daemon.devices.Devices.open(Db { path: "$root/state.db" }, exposure)?
     errdefer devices.close()
+    if setting.app_secret.is_some() { devices.limit_to_loopback() }
     let listener = first_door(devices.reach().0)?
     errdefer listener.close()
     let port = listener.port() ?? 0
@@ -278,6 +279,20 @@ test "the app secret guards loopback requests and forwarded headers cannot skip 
         expect(asks(ctx, "GET", "/", ["X-Forwarded-For: 198.51.100.4"], "").status == 401)
         expect(asks(ctx, "GET", "/", ["X-Forwarded-For: 198.51.100.4", "Cookie: torrential_app=$secret"], "").status == 200)
         expect(asks(ctx, "GET", "/", ["Host: tv.example.com", "X-Forwarded-For: 198.51.100.4"], "").status != 200)
+    })? })? } }
+}
+
+test "app mode listens on loopback only and has no pairing, device, or cast routes" {
+    provide { std.sys.Host, std.os.Libc, host.NetworkCalls, assets.Carried, host.Disk, std.tasks.Tasks = std.tasks.PoolTasks, Torrents.Fake, Nowhere, NoWeb, daemon.fake.Films(true), NoSubtitles, NoSearch } {
+        provide { Disk.Fake(plenty()) } { rigged(0, { root, swarm => serve(root, Setting { app_secret: .Some("ab".repeat(32)) }, swarm, Exposure { server: true }, { _r, ctx =>
+        let secret = "ab".repeat(32)
+        expect(ctx.devices.reach().0 == .Loopback)
+        let headers: Vec<str> = ["Cookie: torrential_app=$secret"]
+        let post: Vec<str> = [TYPED, headers[0].clone()]
+        for path in ["/pair", "/api/pair", "/api/devices", "/api/devices/add", "/api/devices/remove", "/api/tvs", "/api/cast", "/api/cast/switch", "/api/cast/control"] {
+            expect(status_of(ctx, "POST", path, post.clone(), "{}") == 404)
+            expect(status_of(ctx, "GET", path, headers.clone(), "") == 404)
+        }
     })? })? } }
 }
 

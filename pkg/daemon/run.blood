@@ -315,8 +315,10 @@ fn engine(plan: Plan, signals: std.sys.SignalWatcher, torrents: |Hub, std.sync.C
 
 fn engine_on(plan: Plan, signals: std.sys.SignalWatcher, conns: Connections, hub: std.sync.Shared<Hub>, torrents: |Hub, std.sync.Channel<()>| -> () from {}) -> u8
     needs { Running, Disk, Finder, Subtitles, Torrents, search.Web, daemon.titles.Catalog } fails { core.Error } {
+    let host = daemon.app_host.parse(plan.env)?
     let devices = daemon.devices.Devices.on(conns.open(), conns.db, plan.settings.exposure)?
     errdefer devices.close()
+    if host.app_secret.is_some() { devices.limit_to_loopback() }
     let bound: Result<daemon.http.Listener, std.sys.IoError> = try daemon.http.bind(plan.ports, devices.reach().0)
     let listener: daemon.http.Listener = match move bound { .Ok(l) => l, .Err(e) => fail core.Error.internal("cannot listen for players and the web app: ${daemon.files.why(e)}") }
     errdefer listener.close()
@@ -328,7 +330,6 @@ fn engine_on(plan: Plan, signals: std.sys.SignalWatcher, conns: Connections, hub
     }
     let titles = daemon.titles.Titles.new(Shelf.on(conns.open(), conns.db), timing_of(plan.env))
     errdefer titles.close()
-    let host = daemon.app_host.parse(plan.env)?
     let casts = daemon.cast.Casts.new(plan.find, port)?
     let installs = daemon.ffmpeg.fetch.Fetch.from_env(plan.env, plan.settings.fetch_ffmpeg)
     let tmdb = daemon.tmdb.Tmdb.new(plan.paths.clone(), plan.env.clone())
@@ -393,7 +394,7 @@ fn parts(plan: Plan, signals: std.sys.SignalWatcher, ctx: Ctx, conns: Connection
         // One that cannot start ends the process before anyone hears of it.
         let _: Option<()> = try up.recv()
         let web = fork { serve_first(ctx, doors) }
-        let naming = fork { ctx.devices.learn_names() }
+        let naming = fork { if ctx.app_secret.is_none() { ctx.devices.learn_names() } }
         defer naming.cancel()
         let holding = fork { daemon.app_host.watch_network(plan.env.clone(), ctx.hub) }
         defer holding.cancel()

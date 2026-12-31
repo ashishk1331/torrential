@@ -173,7 +173,7 @@ fn accepting(ctx: daemon.Ctx, mut doors: Doors, waker: std.sys.Waker) needs { Se
     let hall = Hall.new()
     let rows = Rows.new()
     let (on_devices, on_hall) = (ctx.devices.bell.hang(waker), hall.bell.hang(waker))
-    doors.add_v6(ctx.http_port)
+    if ctx.app_secret.is_none() { doors.add_v6(ctx.http_port) }
     let most = std.num.max<u64>(std.tasks.Tasks.carrier_limit().saturating_sub(TASKS_KEPT) / TASKS_EACH, 8)
     scope {
         let seats: Vec<Seat> = []

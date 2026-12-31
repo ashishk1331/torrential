@@ -82,7 +82,7 @@ fn App.settings_heard(mut a: App, move m: SettingsMsg, ev: web.js.Val, reply: we
                 .Ok(status) => {
                     a.settings.state = .Ready(status)
                     a.settings.key = ""
-                    a.settings.note = .Some("TMDB API key saved on this computer.")
+                    a.settings.note = .Some(if android_page() { "TMDB API key saved on this phone." } else { "TMDB API key saved on this computer." })
                 }
                 .Err(error) => a.settings.problem = .Some(error),
             }
@@ -148,11 +148,11 @@ fn settings_view(a: App) -> web.dom.Node needs { Page } {
             box("p", "text-sm text-pencil", [
                 txt("Get one from "),
                 el("a", "text-action underline-offset-2 hover:underline", [set("href", "https://www.themoviedb.org/settings/api"), set("target", "_blank"), set("rel", "noopener noreferrer")], [txt("TMDB Account Settings → API")]),
-                txt(". It is stored only on this computer and is never shown again."),
+                txt(if android_page() { ". It is stored only on this phone and is never shown again." } else { ". It is stored only on this computer and is never shown again." }),
             ]),
         ]).keyed("api-key"))
         if s.configured {
-            account.push(say("p", "text-sm text-pencil", "API key configured on this computer."))
+            account.push(say("p", "text-sm text-pencil", if android_page() { "API key configured on this phone." } else { "API key configured on this computer." }))
         }
         if !s.configured {
             account.push(say("p", "max-w-[60ch] text-base text-pretty text-soft sm:text-sm", "Save a TMDB API read access token above to enable Connect with TMDB."))

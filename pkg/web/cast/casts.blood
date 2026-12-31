@@ -64,6 +64,7 @@ pub struct CastReply { pub cast: core.Cast }
 impl web.wire.Wire for CastReply { fn of(mut r: web.wire.Reader, v: u32) -> CastReply { CastReply { cast: web.wire.need(mut r, v, "cast") } } }
 
 pub fn App.casts_poll(mut a: App) needs { Page } {
+    if android_page() { return }
     a.casts.round += 1
     let _ = a.ask_on("/api/tvs", "", .Cast(.Polled { round: a.casts.round }))
 }
@@ -92,10 +93,11 @@ pub fn App.cast_changed(mut a: App, cast: core.Cast) needs { Page } {
 
 /// Looks for TVs, so each source of a list can go to one. A search in the last 30 seconds answers at once.
 pub fn App.tvs_find(mut a: App) needs { Page } {
-    let _ = a.ask_on("/api/tvs", "{\"fresh\":false}", .Cast(.Searched))
+    if !android_page() { let _ = a.ask_on("/api/tvs", "{\"fresh\":false}", .Cast(.Searched)) }
 }
 
 fn App.picker_look(mut a: App, fresh: bool) needs { Page } {
+    if android_page() { return }
     a.picker.looking = .Now
     let _ = a.ask_on("/api/tvs", web.text.glue(["{\"fresh\":", web.word(fresh), "}"]), .Cast(.Looked { turn: a.picker.turn }))
 }
@@ -208,7 +210,10 @@ const SHEET: str = "max-sm:fixed max-sm:inset-x-4 max-sm:top-auto max-sm:bottom-
 
 /// "Play on TV": opens a list of the TVs on the home network, and plays on the one chosen. `key` tells the
 /// button from the others on the page, and `label` is what a screen reader calls it.
+pub fn can_cast(android: bool) -> bool { !android }
+
 pub fn cast_button(a: App, look: Place, key: str, label: [u8], move start: web.api.CastStart) -> web.dom.Node needs { Page } {
+    if !can_cast(android_page()) { return none() }
     let open = a.picker.key == key
     let toggle: Msg = .Cast(.Toggle { key: key.clone(), look, start })
     let popup: Vec<web.dom.Attr> = [set("aria-haspopup", "dialog"), set("aria-expanded", word(open))]
@@ -230,6 +235,7 @@ pub fn cast_button(a: App, look: Place, key: str, label: [u8], move start: web.a
 /// The list as a sheet at the end of the page: the page is a stacking context of its own, so one inside it
 /// would sit under the bar of casts.
 fn picker_sheet(a: App) -> Vec<web.dom.Node> needs { Page } {
+    if android_page() { return [] }
     let p = a.picker
     if p.key.is_empty() || p.look == Place.Player || !web.js.media(NARROW) || !p.root.get("isConnected").truthy() { return [] }
     [picker_view(a).with(on("keydown", .Cast(.Pressed)))]
@@ -282,4 +288,9 @@ fn picker_view(a: App) -> web.dom.Node needs { Page } {
 
 fn container_name(c: core.Container) -> str {
     match c { .Mkv => "MKV", .Mp4 => "MP4", .WebM => "WEBM", .Avi => "AVI", .Ts => "TS", .Mov => "MOV", .Mpeg => "MPEG", .Wmv => "WMV" }
+}
+
+test "the app never offers a cast button" {
+    assert !can_cast(true)
+    assert can_cast(false)
 }

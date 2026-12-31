@@ -5,7 +5,7 @@ name: android-engine
 
 on:
   push:
-    branches: [main]
+    branches: [main, android]
   workflow_dispatch:
     inputs:
       fallback:

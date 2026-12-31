@@ -166,8 +166,12 @@ pub fn App.then(mut a: App, move on: Msg) { a.later.push(move on) }
 pub fn name_tab(name: str) needs { Page } { web.js.document().set_text("title", name) }
 
 /// A phone or TV that was removed on the engine's machine goes to the page that pairs it again.
+/// The Android app has no pairing: its activity shows the failure and Try again instead.
 pub fn leave_if_unpaired(status: u64) needs { Page } {
-    if status == 401 { let _ = web.js.GLOBAL.get("location").call("assign", [web.js.text("/pair")]) }
+    if status == 401 {
+        let to = if android_page() { "torrential-engine-failed://start" } else { "/pair" }
+        let _ = web.js.GLOBAL.get("location").call("assign", [web.js.text(to)])
+    }
 }
 
 /// Whether what a message changes shows only outside the parts of a page, or in those stamped with its own count.
@@ -302,7 +306,8 @@ pub fn go_back(mut a: App, fallback: str) needs { Page } {
 
 fn here() -> web.route.Route needs { Page } {
     let location = web.js.GLOBAL.get("location")
-    web.route.parse(location.get("pathname").to_text(), location.get("search").to_text())
+    let route = web.route.parse(location.get("pathname").to_text(), location.get("search").to_text())
+    if route is .Devices && android_page() { .Home { query: "" } } else { route }
 }
 
 /// Shows the page of the address, when it changed.
@@ -388,7 +393,7 @@ fn view(a: App) -> Vec<web.dom.Node> needs { Page } {
             link("/", "relative hit-area rounded-sm text-sm text-action hover:text-ink", [], [txt("Go to search")]),
         ]),
     }
-    let bar = remotes_view(a)
+    let bar = if android_page() { (none(), none()) } else { remotes_view(a) }
     // Try again starts a title's page over.
     let round = if a.route is .Play { .. } { web.text.glue([" ", web.text.whole(a.player.round.to_u64())]) } else { "" }
     [page.keyed(web.text.glue([a.route.place(), round])), bar.0, bar.1]
@@ -492,7 +497,7 @@ pub fn start() -> u64 needs { web.js.Js } {
         let _ = web.js.GLOBAL.call("matchMedia", [web.js.text(NARROW)]).call("addEventListener", [web.js.text("change"), resized])
         a.remote_start()
         mounted(mut a)
-        a.casts_poll()
+        if !android_page() { a.casts_poll() }
         draw(mut a)
         std.hot.box_new(move a)
     }

@@ -80,7 +80,7 @@ fn App.title_settle(mut a: App) needs { Page } {
     if listed != a.title.listed {
         a.stream_drop(.Title)
         a.title = TitleView { listed: listed.clone(), open: sources.is_some(), reveal: sources.is_some() }
-        if a.title.open { a.tvs_find() }
+        if a.title.open && !android_page() { a.tvs_find() }
     }
     a.title.season = shown
     a.title.next = next
@@ -117,7 +117,7 @@ fn App.title_heard(mut a: App, move m: TitleMsg, ev: web.js.Val, reply: web.api.
         }
         .Sources => {
             a.title.open = !a.title.open
-            if a.title.open { a.tvs_find() }
+            if a.title.open && !android_page() { a.tvs_find() }
         }
         .Reveal => {
             a.quiet = true
